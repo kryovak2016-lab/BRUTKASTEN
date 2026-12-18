@@ -115,6 +115,18 @@ int main(int argc, char **argv)
             click(2, 3, false);        ok = ok && routes() == r0 + 2;   /* (picked, not out) */
             click(7, 5, true);         ok = ok && routes() == r0 + 1;   /* (right click: out) */
             click(9, 1, true);         ok = ok && routes() == r0 + 1;   /* (right click on a dark pad: nothing) */
+            {   /* rapid left clicks (each one a "double click" to the system): on, off, on, off - every click counts */
+                auto at = juce::Point<float>(924 + 58 + 21 * 4.5f, 710 + 19 * 4.5f) - grid->getPosition().toFloat();
+                auto mods = juce::ModifierKeys(juce::ModifierKeys::leftButtonModifier);
+                const int r1 = routes();
+                for (int k = 0; k < 4; k++) {
+                    auto t = juce::Time::getCurrentTime();
+                    juce::MouseEvent ev(src, at, mods, 0.0f, 0, 0, 0, 0, grid, grid, t, at, t, k + 1, false);
+                    grid->mouseDown(ev);
+                    grid->mouseUp(ev);
+                    ok = ok && routes() == r1 + (k % 2 == 0 ? 1 : 0);
+                }
+            }
             std::printf("matrix pads: %s\n", ok ? "ok" : "FAIL");
             if (!ok) return 2;
         }

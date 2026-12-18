@@ -893,13 +893,10 @@ public:
         int r, c;
         if (!cellAt(e.position, r, c))
             return;
-        /* (the second click of a double click on a pad the first click just made a route on: not straight out again) */
+        /* (every click counts, however fast: on, off, on ... - no double-click guard) */
         const bool doubled = e.getNumberOfClicks() > 1 && r == lastR && c == lastC;
         lastR = r;
         lastC = c;
-        if (doubled && justMade)
-            return;
-        justMade = false;
         downR = r;
         downC = c;
         repaint();
@@ -937,7 +934,6 @@ public:
                 panel.proc.setValue(panel.side(P_MAT_A + k), 0);
                 panel.matSel = k;
                 panel.touch(panel.side(P_MAT_A + k));
-                justMade = true;
                 return;
             }
         panel.message("MATRIX FULL (32 ROUTES)");
@@ -952,7 +948,7 @@ private:
     Panel &panel;
     uint32_t shown = 0;
     int downR = -1, downC = -1, hoverR = -1, hoverC = -1, lastR = -1, lastC = -1;
-    bool justMade = false;
+
 };
 } // namespace
 
@@ -2156,6 +2152,21 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         g.drawRect(m, 1.2f);
         printedLines.push_back(m.withHeight(1.2f));
         printedLines.push_back(m.withY(m.getBottom() - 1.2f).withHeight(1.2f));
+        {   /* its name on a tab at the top, like every other section (a click on it zooms the matrix) */
+            auto f = f5ui::font(Face::label, 10.5f).boldened();
+            const float tw = f5ui::textWidth(f, "MOD MATRIX") + 30.0f, th = 12.0f, cx = m.getCentreX();
+            juce::Path tab;
+            tab.startNewSubPath(cx - tw * 0.5f, m.getY());
+            tab.lineTo(cx + tw * 0.5f, m.getY());
+            tab.lineTo(cx + tw * 0.5f - 5.0f, m.getY() + th);
+            tab.lineTo(cx - tw * 0.5f + 5.0f, m.getY() + th);
+            tab.closeSubPath();
+            g.setColour(pb::col::header);
+            g.fillPath(tab);
+            g.setColour(pb::col::ink);
+            g.setFont(f);
+            g.drawText("MOD MATRIX", Rectangle<float>(tw, th - 1.0f).withCentre({cx, m.getY() + th * 0.5f + 0.5f}), Justification::centred, false);
+        }
         const char *rows[12] = {"VCF Env", "Mod Env", "Voices", "LFO 1", "LFO 2", "LFO 3", "Key / Seq", "Velocity", "Aftertouch", "Wheel + X", "Ribbon + Y", "Exp 2 + Z"};
         for (int i = 0; i < 12; i++) {
             const float y = padCentre(i, 0).y, x0 = MX0 + (float)(i / 6) * (HALFW + MGAP);
@@ -2447,6 +2458,6 @@ std::vector<szoom::Section> BrkPanel::zoomSections()
         }
     /* the matrix (with its display and keys): a click on its rows' names zooms it */
     const auto mx = juce::Rectangle<float>(MX0 - 4.0f, 653, 2.0f * HALFW + MGAP + 8.0f, 177);
-    v.push_back({mx.withTop(mx.getY() - 150.0f), juce::Rectangle<float>(MX0 + 12.0f, 653 + 4.0f, LABW - 12.0f, 169.0f)});
+    v.push_back({mx.withTop(mx.getY() - 150.0f), juce::Rectangle<float>(100.0f, 12.0f).withCentre({mx.getCentreX(), mx.getY() + 6.0f})});   /* (its MOD MATRIX tab) */
     return v;
 }
