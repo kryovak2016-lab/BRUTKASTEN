@@ -516,7 +516,8 @@ void BrkProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuff
     seqTransNow.store(engine.seqTransposition(), std::memory_order_relaxed);
     recording.store(engine.seqRecording(), std::memory_order_relaxed);
     beatLed.store(engine.clockBeat(), std::memory_order_relaxed);
-    lfoNow[0].store(engine.lfoValue(0), std::memory_order_relaxed);
+    for (int i = 0; i < 3; i++)
+        lfoNow[i].store(engine.lfoValue(i), std::memory_order_relaxed);
     bpmNow.store(engine.bpmNow(), std::memory_order_relaxed);
     holdNow.store(engine.holding(), std::memory_order_relaxed);
     overloadNow.store(engine.overload(), std::memory_order_relaxed);

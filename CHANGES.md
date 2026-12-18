@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+- Fixed: on a Mac it crashed a few seconds after the mouse went over the panel (the tooltips)
+- LFO 2 and LFO 3 lights show their own LFO
 
 ## 1.0
 - Ladder cutoff range, resonance, DISTO and the envelopes' decay and release tuned to measurements of the original
