@@ -29,6 +29,7 @@ struct UiResources
     ~UiResources();
 };
 juce::Font font(Face f, float height);
+juce::Font logoFont(bool bold, float height);   /* (the name's two cuts) */
 float textWidth(const juce::Font &, const juce::String &);
 
 class Look : public juce::LookAndFeel_V4

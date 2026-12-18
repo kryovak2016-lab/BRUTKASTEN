@@ -14,6 +14,7 @@ namespace f5ui
 struct Store
 {
     juce::Typeface::Ptr t[4], name;     /* (name: the logo's, Krona One) */
+    juce::Typeface::Ptr logo[2];        /* (BRUTKASTEN's name: Saira Condensed, BRUT extra bold, KASTEN light) */
     juce::Image tag;
     std::map<int, juce::Image> coat[2];
     std::map<int, juce::Image> hcoat;    /* HOLYMOLY's coat, per density */
@@ -30,6 +31,8 @@ static Store &get()
         store->t[2] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansExtraBold_ttf, BinaryData::FiraSansExtraBold_ttfSize);
         store->t[3] = juce::Typeface::createSystemTypefaceFor(BinaryData::AnonymousProBold_ttf, BinaryData::AnonymousProBold_ttfSize);
         store->name = juce::Typeface::createSystemTypefaceFor(BinaryData::KronaOneRegular_ttf, BinaryData::KronaOneRegular_ttfSize);
+        store->logo[0] = juce::Typeface::createSystemTypefaceFor(BinaryData::SairaCondensedExtraBold_ttf, BinaryData::SairaCondensedExtraBold_ttfSize);
+        store->logo[1] = juce::Typeface::createSystemTypefaceFor(BinaryData::SairaCondensedLight_ttf, BinaryData::SairaCondensedLight_ttfSize);
         store->tag = juce::ImageFileFormat::loadFrom(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
     }
     return *store;
@@ -47,6 +50,7 @@ UiResources::~UiResources()
 }
 
 juce::Font font(Face f, float height) { return juce::Font(juce::FontOptions(get().t[(int)f]).withHeight(height)); }
+juce::Font logoFont(bool bold, float height) { return juce::Font(juce::FontOptions(get().logo[bold ? 0 : 1]).withHeight(height)); }
 
 float textWidth(const juce::Font &f, const juce::String &t)
 {

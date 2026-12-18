@@ -120,7 +120,7 @@ namespace
 {
 /* the faceted knob: a seven-sided body, tapering, its top shifted toward the lamp (the camera a little low and to the
    right), the white line over the top from near the middle to the edge and down the facet under it */
-void faceted(Graphics &g, Point<float> c, float R, float ang, bool white, int seed)
+void faceted(Graphics &g, Point<float> c, float R, float ang, bool white, int seed, float wear)
 {
     const float rot = ang + PI / 7.0f;                  /* (the line ends on a flat, not a corner) */
     const Point<float> ct = c + Point<float>(-0.13f, -0.21f) * R, cb = c + Point<float>(0.05f, 0.09f) * R;
@@ -199,8 +199,25 @@ void faceted(Graphics &g, Point<float> c, float R, float ang, bool white, int se
             g.drawLine(Line<float>(tv[i], tv[j]), 0.7f);
         }
     }
+    /* use: the top's edges rubbed bright where the fingers hold it, the line worn thin at the rim; a knob seldom
+       turned keeps more dust on its top */
+    if (!white) {
+        Graphics::ScopedSaveState ws(g);
+        g.reduceClipRegion(top);
+        for (int i = 0; i < 7; i++) {
+            const int j = (i + 1) % 7;
+            g.setColour(Colours::white.withAlpha(0.05f + 0.16f * wear * (0.5f + 0.5f * rnd.nextFloat())));
+            g.drawLine(Line<float>(tv[i], tv[j]), 1.4f + 1.6f * wear);
+        }
+        const int dust = (int)(2.0f + 7.0f * (1.0f - wear));
+        for (int k = 0; k < dust; k++) {
+            auto p = ct + dirOf(rnd.nextFloat() * 2.0f * PI) * rt * (0.15f + 0.8f * rnd.nextFloat());
+            g.setColour(Colour(0xffc4beb2).withAlpha(0.15f + 0.25f * rnd.nextFloat()));
+            g.fillEllipse(Rectangle<float>(0.8f, 0.8f).withCentre(p));
+        }
+    }
     /* the line over the top */
-    g.setColour(lineC);
+    g.setColour(lineC.withAlpha(1.0f - 0.22f * wear));
     Path ln;
     ln.startNewSubPath(ct + pd * (rt * 0.12f));
     ln.lineTo(ct + pd * (rt * apo - R * 0.02f));
@@ -259,16 +276,16 @@ void knobPrint(Graphics &g, Rectangle<float> comp, int style, bool zero, int see
     }
 }
 
-void knob(Graphics &g, Rectangle<float> comp, float ang, int style, int seed)
+void knob(Graphics &g, Rectangle<float> comp, float ang, int style, int seed, float wear)
 {
     const auto c = comp.getCentre();
     const float s = jmin(comp.getWidth(), comp.getHeight());
     switch (style) {
-    case 0: faceted(g, c, s * 0.295f, ang, false, seed); break;
-    case 1: faceted(g, c, s * 0.295f, ang, true, seed); break;
+    case 0: faceted(g, c, s * 0.295f, ang, false, seed, wear); break;
+    case 1: faceted(g, c, s * 0.295f, ang, true, seed, wear); break;
     case 2: silver(g, c, s * 0.31f, ang, seed); break;
     case 3: silver(g, c, s * 0.29f, ang, seed); break;
-    case 4: faceted(g, c, s * 0.27f, ang, false, seed); break;
+    case 4: faceted(g, c, s * 0.295f, ang, false, seed, wear); break;
     default: break;
     }
 }
@@ -324,8 +341,10 @@ void key(Graphics &g, Rectangle<float> r, int style, bool lit, bool down, bool o
     }
 }
 
-void pad(Graphics &g, Rectangle<float> r, int state, bool down)
+void pad(Graphics &g, Rectangle<float> r, int state, bool down, int seed)
 {
+    Random rnd(seed);
+    const float own = rnd.nextFloat();   /* (each pad's LED a little brighter or dimmer, a hair warmer or cooler) */
     if (down)
         r = r.reduced(0.5f);
     g.setColour(Colours::black.withAlpha(0.4f));
@@ -334,8 +353,10 @@ void pad(Graphics &g, Rectangle<float> r, int state, bool down)
         g.setGradientFill(ColourGradient(col::pad.brighter(0.12f), r.getX(), r.getY(), col::pad.darker(0.1f), r.getX(), r.getBottom(), false));
         g.fillRoundedRectangle(r, 2.0f);
     } else {
-        const Colour c = state == 2 ? col::padSel : col::padLit;
-        g.setGradientFill(ColourGradient(c.interpolatedWith(Colours::white, 0.6f), r.getCentreX(), r.getCentreY(), c.darker(0.08f), r.getRight(), r.getBottom(), true));
+        const Colour c = (state == 2 ? col::padSel : col::padLit).withMultipliedBrightness(0.86f + 0.2f * own)
+                             .withRotatedHue((rnd.nextFloat() - 0.5f) * 0.025f);
+        const Point<float> hot = r.getCentre() + Point<float>((rnd.nextFloat() - 0.5f) * 3.0f, (rnd.nextFloat() - 0.5f) * 2.0f);
+        g.setGradientFill(ColourGradient(c.interpolatedWith(Colours::white, 0.45f + 0.25f * own), hot.x, hot.y, c.darker(0.08f + 0.1f * rnd.nextFloat()), r.getRight(), r.getBottom(), true));
         g.fillRoundedRectangle(r, 2.0f);
     }
     g.setColour(Colours::white.withAlpha(0.25f));
@@ -382,17 +403,39 @@ void faderSlot(Graphics &g, Rectangle<float> t)
 
 void faderCap(Graphics &g, Rectangle<float> t, float pos, int seed)
 {
-    Random rnd(seed);
+    /* each cap its own: a hair turned and aside on its stem, its gloss, its line worn more or less, now and then a chipped
+       corner */
+    Random rnd(seed * 7 + 3);
     const float y = t.getBottom() - jlimit(0.0f, 1.0f, pos) * t.getHeight();
-    auto cap = Rectangle<float>(26.0f, 13.0f).withCentre({t.getCentreX() + (rnd.nextFloat() - 0.5f) * 0.6f, y});
+    auto cap = Rectangle<float>(26.0f, 13.0f).withCentre({t.getCentreX() + (rnd.nextFloat() - 0.5f) * 1.2f, y + (rnd.nextFloat() - 0.5f) * 0.6f});
+    const float tilt = (rnd.nextFloat() - 0.5f) * 0.05f, gloss = rnd.nextFloat();
+    Graphics::ScopedSaveState ss(g);
+    g.addTransform(AffineTransform::rotation(tilt, cap.getCentreX(), cap.getCentreY()));
     g.setColour(Colours::black.withAlpha(0.5f));
     g.fillRoundedRectangle(cap.translated(1.0f, 2.2f).expanded(0.5f), 2.0f);
-    g.setGradientFill(ColourGradient(Colour(0xff36383c), cap.getX(), cap.getY(), Colour(0xff121315), cap.getX(), cap.getBottom(), false));
+    const Colour top = Colour(0xff36383c).withMultipliedBrightness(0.9f + 0.25f * gloss);
+    g.setGradientFill(ColourGradient(top, cap.getX(), cap.getY(), Colour(0xff121315), cap.getX(), cap.getBottom(), false));
     g.fillRoundedRectangle(cap, 2.0f);
-    g.setColour(Colours::white.withAlpha(0.16f));
+    g.setColour(Colours::white.withAlpha(0.10f + 0.12f * gloss));
     g.drawLine(cap.getX() + 2.0f, cap.getY() + 0.6f, cap.getRight() - 2.0f, cap.getY() + 0.6f, 0.8f);
-    g.setColour(Colour(0xfff1f1ed).withAlpha(0.92f - 0.1f * rnd.nextFloat()));
+    const float worn = rnd.nextFloat();
+    g.setColour(Colour(0xfff1f1ed).withAlpha(0.95f - 0.35f * worn));
     g.fillRect(Rectangle<float>(cap.getWidth() - 4.0f, 1.6f).withCentre(cap.getCentre()));
+    if (worn > 0.6f) {   /* (the line rubbed off in the middle where the finger sits) */
+        g.setColour(Colour(0xff26282b).withAlpha(0.5f * (worn - 0.6f) / 0.4f));
+        g.fillRect(Rectangle<float>(5.0f + 4.0f * rnd.nextFloat(), 1.8f).withCentre(cap.getCentre() + Point<float>((rnd.nextFloat() - 0.5f) * 6.0f, 0.0f)));
+    }
+    if (rnd.nextFloat() < 0.18f) {   /* a chipped corner */
+        Path chip;
+        const float cx = rnd.nextBool() ? cap.getX() : cap.getRight(), d = cx < cap.getCentreX() ? 1.0f : -1.0f;
+        chip.addTriangle(cx, cap.getBottom(), cx + d * 3.0f, cap.getBottom(), cx, cap.getBottom() - 2.5f);
+        g.setColour(Colour(0xff1b1c1f));
+        g.fillPath(chip);
+    }
+    for (int k = 0; k < 3; k++) {   /* dust in the grip */
+        g.setColour(Colour(0xffc4beb2).withAlpha(0.15f + 0.2f * rnd.nextFloat()));
+        g.fillEllipse(Rectangle<float>(0.8f, 0.8f).withCentre({cap.getX() + 2.0f + rnd.nextFloat() * (cap.getWidth() - 4.0f), cap.getY() + 1.5f + rnd.nextFloat() * (cap.getHeight() - 3.0f)}));
+    }
 }
 
 void wheel(Graphics &g, Rectangle<float> r, float pos, bool pitch)
@@ -448,15 +491,18 @@ void wheel(Graphics &g, Rectangle<float> r, float pos, bool pitch)
 
 void logo(Graphics &g, Rectangle<float> r)
 {
-    auto thin = f5ui::font(Face::label, r.getHeight() * 0.62f), bold = f5ui::font(Face::label, r.getHeight() * 0.62f).boldened();
-    const float w1 = f5ui::textWidth(thin, "BRUT"), w2 = f5ui::textWidth(bold, "KASTEN"), x0 = r.getCentreX() - (w1 + w2) * 0.5f;
+    /* the name, narrow and tall: BRUT extra bold, KASTEN light, left aligned; the line under it */
+    auto bold = f5ui::logoFont(true, r.getHeight() * 0.86f), thin = f5ui::logoFont(false, r.getHeight() * 0.86f);
+    const float w1 = f5ui::textWidth(bold, "BRUT"), w2 = f5ui::textWidth(thin, "KASTEN"), x0 = r.getX(), gap = r.getHeight() * 0.06f;
+    auto line = Rectangle<float>(x0, r.getY(), w1 + w2 + gap + 8.0f, r.getHeight() * 0.8f);
     g.setColour(col::print);
-    g.setFont(thin);
-    g.drawText("BRUT", Rectangle<float>(x0, r.getY(), w1 + 2.0f, r.getHeight() * 0.7f), Justification::centredLeft, false);
     g.setFont(bold);
-    g.drawText("KASTEN", Rectangle<float>(x0 + w1, r.getY(), w2 + 4.0f, r.getHeight() * 0.7f), Justification::centredLeft, false);
-    g.setFont(f5ui::font(Face::label, r.getHeight() * 0.2f).boldened());
-    g.drawText("POLYPHONIC MORPHING SYNTHESIZER", Rectangle<float>(x0, r.getY() + r.getHeight() * 0.66f, w1 + w2, r.getHeight() * 0.3f), Justification::centredLeft, false);
+    g.drawText("BRUT", line, Justification::centredLeft, false);
+    g.setFont(thin);
+    g.drawText("KASTEN", line.withTrimmedLeft(w1 + gap), Justification::centredLeft, false);
+    g.setColour(col::printDim);
+    g.setFont(f5ui::font(Face::label, r.getHeight() * 0.17f));
+    g.drawText("POLYPHONIC MORPHING SYNTHESIZER", Rectangle<float>(x0 + 2.0f, r.getY() + r.getHeight() * 0.8f, w1 + w2 + gap, r.getHeight() * 0.22f), Justification::centredLeft, false);
 }
 
 void morphee(Graphics &g, Rectangle<float> r, float x, float y, float z)
@@ -489,6 +535,29 @@ void morphee(Graphics &g, Rectangle<float> r, float x, float y, float z)
     g.setColour(Colour(0xfff4f6f8));
     g.setFont(f5ui::font(Face::label, fw * 0.11f).boldened());
     g.drawText("MORPHEE", Rectangle<float>(r.getWidth(), fw * 0.16f).withCentre({r.getCentreX(), r.getBottom() - fw * 0.13f}), Justification::centred, false);
+}
+
+void hairs(Graphics &g, Rectangle<float> area, const std::vector<Rectangle<float>> &keepOut, int n, int seed)
+{
+    Random rnd(seed);
+    for (int i = 0, tries = 0; i < n && tries < n * 20; tries++) {
+        const Point<float> p0(area.getX() + rnd.nextFloat() * area.getWidth(), area.getY() + rnd.nextFloat() * area.getHeight());
+        const float len = 6.0f + 16.0f * rnd.nextFloat(), a = rnd.nextFloat() * 2.0f * PI;
+        const Point<float> p3 = p0 + dirOf(a) * len;
+        auto box = Rectangle<float>(p0, p3).expanded(4.0f);
+        bool clear = true;
+        for (auto &k : keepOut)
+            if (k.intersects(box))
+                clear = false;
+        if (!clear)
+            continue;
+        i++;
+        Path h;
+        h.startNewSubPath(p0);
+        h.cubicTo(p0 + dirOf(a + 0.9f * (rnd.nextFloat() - 0.5f) * 2.0f) * len * 0.4f, p3 + dirOf(a + PI + (rnd.nextFloat() - 0.5f) * 1.6f) * len * 0.4f, p3);
+        g.setColour(Colour(0xffd8d4cc).withAlpha(0.10f + 0.14f * rnd.nextFloat()));
+        g.strokePath(h, PathStrokeType(0.35f + 0.3f * rnd.nextFloat()));
+    }
 }
 
 void walnut(Graphics &g, Rectangle<float> r, int seed)

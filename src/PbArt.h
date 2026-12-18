@@ -25,13 +25,13 @@ void box(juce::Graphics &, juce::Rectangle<float> r, const juce::String &t, floa
 void ticks(juce::Graphics &, juce::Point<float> c, float r0, float r1, juce::Colour ink, bool zero);
 /* a knob: style 0 black faceted, 1 white faceted (the sequencer's RATE), 2 silver spun on a printed ring (MASTER CUTOFF),
    3 silver on a black disc (AMOUNT), 4 black faceted on a silver dial (MASTER VOLUME); in comp, ang radians from up */
-void knob(juce::Graphics &, juce::Rectangle<float> comp, float ang, int style, int seed);
+void knob(juce::Graphics &, juce::Rectangle<float> comp, float ang, int style, int seed, float wear = 0.2f);
 /* the parts of a knob that do not turn (its print, the dial), drawn into the panel's picture */
 void knobPrint(juce::Graphics &, juce::Rectangle<float> comp, int style, bool zero, int seed);
 /* a rubber key: 0 black, 1 light grey (TAP), 2 RECORD, 3 STOP, 4 PLAY; lit: its light bar (black) or its colour */
 void key(juce::Graphics &, juce::Rectangle<float> r, int style, bool lit, bool down, bool over);
 /* a matrix pad: 0 off, 1 lit, 2 the chosen one */
-void pad(juce::Graphics &, juce::Rectangle<float> r, int state, bool down);
+void pad(juce::Graphics &, juce::Rectangle<float> r, int state, bool down, int seed = 0);
 /* a round key (the matrix's PRESETS / MODS / SEQUENCER / MORPH, the eight above it), lit from inside */
 void roundKey(juce::Graphics &, juce::Rectangle<float> r, bool lit, bool down, bool small);
 /* a fader's slot with its ladder (in the panel), its cap (pos 0 bottom .. 1 top) */
@@ -43,6 +43,8 @@ void wheel(juce::Graphics &, juce::Rectangle<float> r, float pos, bool pitch);
 void logo(juce::Graphics &, juce::Rectangle<float> r);
 /* MORPHEE's walnut plate in its black rubber frame, its name lit; xy 0..1, z 0..1 */
 void morphee(juce::Graphics &, juce::Rectangle<float> r, float x, float y, float z);
+/* dust fibres on the panel: n thin hairs in area, none over keepOut */
+void hairs(juce::Graphics &, juce::Rectangle<float> area, const std::vector<juce::Rectangle<float>> &keepOut, int n, int seed);
 /* walnut, its grain running along the longer side (MORPHEE's plate) */
 void walnut(juce::Graphics &, juce::Rectangle<float> r, int seed);
 /* the small glyphs under the knobs: 0 saw, 1 triangle, 2 sum, 3 square, 4 sine, 5 ramp down, 6 random, 7 smooth */

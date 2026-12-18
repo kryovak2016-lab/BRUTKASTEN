@@ -62,6 +62,7 @@ public:
     int bodySkin = -1;
     int pstyle = -1;                             /* the PolyBrute's knobs (PbArt.h: 0 black, 1 white, 2/3 silver, 4 on a dial) */
     bool zero = false;                           /* (its 0 printed at the top) */
+    float wear = 0.2f;                           /* (how much it is played: the cutoffs most, the mixer and master more) */
 
     /* the knob's cap (its body is rendered into the panel's picture, PROBLEM 6's way): 68 % of its square */
     juce::Rectangle<float> cap() const
@@ -77,7 +78,7 @@ public:
         /* the PolyBrute's knob: its body (all that does not turn) drawn once at this size and skin, the white line on it */
         const float pos = juce::jlimit(0.0f, 1.0f, shownPos), ang = -2.36f + pos * 4.72f;
         if (pstyle >= 0) {
-            pb::knob(g, getLocalBounds().toFloat(), -2.618f + pos * 5.236f, pstyle, 1 + getX() * 7 + getY() * 131);
+            pb::knob(g, getLocalBounds().toFloat(), -2.618f + pos * 5.236f, pstyle, 1 + getX() * 7 + getY() * 131, wear);
             return;
         }
         const float sc = juce::jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
@@ -830,7 +831,7 @@ public:
     {
         for (int r = 0; r < 12; r++)
             for (int c = 0; c < 8; c++)
-                pb::pad(g, padAt(r, c), stateOf(r, c), downR == r && downC == c);
+                pb::pad(g, padAt(r, c), stateOf(r, c), downR == r && downC == c, r * 31 + c * 7 + 5);
     }
     void poll() override
     {
@@ -1659,6 +1660,9 @@ void Panel::build()
         c->pstyle = style;
         c->zero = zero;
         place(c, x, y, s, s);
+        /* how much it is played: the filters' cutoffs most, the mixer more, the rest each a little its own */
+        c->wear = p == P_S_CUT || p == P_L_CUT ? 0.8f : p == P_MX_V1 || p == P_MX_V2 || p == P_MX_N ? 0.55f
+                                                    : 0.08f + 0.25f * juce::Random((int)(x * 13 + y * 7)).nextFloat();
         if (name.isNotEmpty())
             lab(x, y + s * (style == 2 || style == 4 ? 0.56f : 0.47f), name, 11.5f, ring);
         return c;
@@ -1986,7 +1990,7 @@ void Panel::build()
         gl.r = mapRect(gl.r);
 
     /* ---- the master column: MASTER VOLUME, FINE TUNE, PHONES, STEREO, FX */
-    globalKnob(RIGHT, 80, "volume", "Master Volume", 4, false, 70, false);
+    globalKnob(RIGHT, 80, "volume", "Master Volume", 4, false, KS, false)->wear = 0.55f;
     globalKnob(RIGHT, 190, "master_fine", "Fine Tune", 0, true, KS, true);
     knob(RIGHT, 300, P_PGM_VOL, "Phones");
     knob(RIGHT, 410, P_STEREO, "Stereo");
@@ -2031,11 +2035,12 @@ void Panel::build()
         auto *r = add<Ribbon>(*this);
         r->setBounds(Rectangle<float>(132, y - 9.0f, 775, 18).toNearestInt());
         lab(100, y, "Ribbon", 10.5f);
-        key(790, 806, [this] { if (onStudio) onStudio(); }, off, 40, 15);
-        lab(790, 823, "Studio", 9.5f);
-        key(846, 806, [this] { proc.remote.showPanel(*this, juce::Rectangle<int>(40, 15).withCentre({846, 806})); }, [this] { return proc.remote.isEnabled(); }, 40, 15);
-        lab(846, 823, "Phone", 9.5f);
-        phoneKey = Rectangle<float>(40, 15).withCentre({846, 806});
+        const float mid = 132.0f + 775.0f * 0.5f;   /* (STUDIO and PHONE in the middle under the ribbon, in sight) */
+        key(mid - 28.0f, 800, [this] { if (onStudio) onStudio(); }, off, 40, 15);
+        lab(mid - 28.0f, 817, "Studio", 9.5f);
+        key(mid + 28.0f, 800, [this, mid] { proc.remote.showPanel(*this, juce::Rectangle<int>(40, 15).withCentre({(int)(mid + 28.0f), 800})); }, [this] { return proc.remote.isEnabled(); }, 40, 15);
+        lab(mid + 28.0f, 817, "Phone", 9.5f);
+        phoneKey = Rectangle<float>(40, 15).withCentre({mid + 28.0f, 800});
     }
 }
 
@@ -2153,7 +2158,7 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         }
         printedLabels.push_back({r.reduced(2.0f, l.size * 0.25f), l.t});
     }
-    pb::logo(g, Rectangle<float>(300, 58).withCentre({220, 812}));   /* (the name, as the original prints its own) */
+    pb::logo(g, Rectangle<float>(70, 778, 300, 56));   /* (the name, as the original prints its own) */
     /* the cheeks and the walnut lip, the maker's tag on it */
     p6p::drawWoodCheek(g, Rectangle<float>(0, 0, 44, (float)H), false, 11);
     p6p::drawWoodCheek(g, Rectangle<float>((float)W - 64.0f, 0, 64, (float)H), true, 23);
@@ -2177,6 +2182,7 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
     for (auto *c : getChildren())
         if (c->isVisible())
             keepOut.push_back(c->getBounds().toFloat());
+    pb::hairs(g, Rectangle<float>(50, 4, (float)W - 120.0f, LIP - 8.0f), keepOut, 26, 77);
     rvart::wear(g, Rectangle<float>(44, 0, (float)W - 108.0f, LIP), 1.0f / jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor()), played, keepOut);
 }
 
@@ -2232,8 +2238,8 @@ BrkEditor::BrkEditor(BrkProcessor &p) : AudioProcessorEditor(&p), proc(p), panel
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
     help.withManual(kManual, "BRUTKASTEN");
     addAndMakeVisible(help);
-    if (!studio || !studio->isVisible())
-        help.placeBesidePhone(panel.phoneKey, (float)BrkPanel::W, (float)BrkPanel::H);   /* (beside PHONE, the Ko-fi button after it) */
+    if (!studio || !studio->isVisible())   /* (? and Ko-fi as a pair in the middle of the top edge) */
+        help.place(((float)BrkPanel::W * 0.5f - 11.5f) / (float)BrkPanel::W, 23.0f / (float)BrkPanel::H, 18.0f / (float)BrkPanel::W);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     studio = std::make_unique<StudioView>(proc, panel);
     addChildComponent(*studio);
@@ -2296,7 +2302,7 @@ void BrkEditor::resized()
     if (welcomeCard != nullptr)
         welcomeCard->setBounds(getLocalBounds());
     if (!studio || !studio->isVisible())
-        help.placeBesidePhone(panel.phoneKey, (float)BrkPanel::W, (float)BrkPanel::H);   /* (beside PHONE, the Ko-fi button after it) */
+        help.place(((float)BrkPanel::W * 0.5f - 11.5f) / (float)BrkPanel::W, 23.0f / (float)BrkPanel::H, 18.0f / (float)BrkPanel::W);
     float s = (float)getWidth() / (float)BrkPanel::W;
     if (studio != nullptr && studio->isVisible()) {
         if (welcomeCard == nullptr && sized)
