@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.2
 - Automation: a drag, a wheel turn, the Morphee, the ribbon and the display each reach the host as one touch, not dozens (touch automation keeps the new values)
 - Sync 2 > 1 no longer leaves the host thinking the knob is still held
 - Trackpad and Magic Mouse turn knobs at a normal speed
