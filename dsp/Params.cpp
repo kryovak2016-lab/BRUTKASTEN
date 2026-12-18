@@ -187,9 +187,11 @@ static const ParamDef A_SIDE[P_B0] = {
 };
 
 static ParamDef ALL[NPARAM];
-static std::string BNAME[NMORPH][2];
 static bool fillParams()
 {
+    /* (the B side's ids and names live here, not in a static of the file: the factory sounds are made by another file's
+       static initialiser, which may run before this file's - the order of those is not defined) */
+    static std::string BNAME[NMORPH][2];
     static const bool done = [] {
     for (int i = 0; i < P_B0; i++)
         ALL[i] = A_SIDE[i];
