@@ -127,3 +127,15 @@ if(BRK_SNAPSHOT)
         JucePlugin_Build_Standalone=0)
     target_link_libraries(BrkShot PRIVATE BrkData juce::juce_audio_utils juce::juce_recommended_config_flags)
 endif()
+
+# the editor in a window while notes play on another thread (tools/stress.cpp): -DBRK_STRESS=ON
+option(BRK_STRESS "build BrkStress" OFF)
+if(BRK_STRESS)
+    juce_add_console_app(BrkStress PRODUCT_NAME "BrkStress")
+    target_sources(BrkStress PRIVATE tools/stress.cpp swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp src/PluginEditor.cpp src/StudioView.cpp src/BrkParts.cpp src/PbArt.cpp src/ui/Look.cpp src/ui/Render.cpp src/ui/P6Parts.cpp
+        dsp/Engine.cpp dsp/Params.cpp dsp/Presets.cpp)
+    target_include_directories(BrkStress PRIVATE dsp src swtd-remote)
+    target_compile_definitions(BrkStress PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_STANDALONE_APPLICATION=1
+        JucePlugin_Build_Standalone=0)
+    target_link_libraries(BrkStress PRIVATE BrkData juce::juce_audio_utils juce::juce_recommended_config_flags)
+endif()
