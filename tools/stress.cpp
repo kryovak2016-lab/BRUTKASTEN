@@ -55,6 +55,38 @@ int main(int argc, char **argv)
     {
         std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
         ed->setSize(BrkPanel::W, BrkPanel::H);
+        {   /* the matrix pads (MODS): left click makes a route and picks it, left click on the picked one takes it
+               out, a lit pad not picked is picked first, a right click takes a lit one out at once, a right click on a
+               dark pad does nothing; a click near a pad's edge still hits it */
+            BrkPanel *pn = nullptr;
+            for (auto *k : ed->getChildren())
+                if (auto *p = dynamic_cast<BrkPanel *>(k)) pn = p;
+            juce::Component *grid = nullptr;
+            for (auto *k : pn->getChildren())
+                if (juce::String(typeid(*k).name()).contains("MatrixGrid")) grid = k;
+            pn->gridMode = 1;
+            auto routes = [&] { int n = 0; for (int i = 0; i < f5::NMAT; i++) n += proc.value(f5::P_MAT_S + i) != f5::MS_OFF && proc.value(f5::P_MAT_D + i) != f5::MD_OFF; return n; };
+            auto src = juce::Desktop::getInstance().getMainMouseSource();
+            auto click = [&](int r, int c, bool right, float dx = 0.0f) {
+                auto at = juce::Point<float>(924 + (float)(r / 6) * (58 + 8 * 21 + 8) + 58 + 21 * ((float)c + 0.5f) + dx, 710 + 19 * ((float)(r % 6) + 0.5f)) - grid->getPosition().toFloat();
+                auto mods = juce::ModifierKeys(right ? juce::ModifierKeys::rightButtonModifier : juce::ModifierKeys::leftButtonModifier);
+                auto t = juce::Time::getCurrentTime();
+                juce::MouseEvent ev(src, at, mods, 0.0f, 0, 0, 0, 0, grid, grid, t, at, t, 1, false);
+                grid->mouseDown(ev);
+                grid->mouseUp(ev);
+            };
+            bool ok = grid != nullptr;
+            const int r0 = routes();
+            click(2, 3, false);        ok = ok && routes() == r0 + 1;
+            click(2, 3, false);        ok = ok && routes() == r0;
+            click(2, 3, false, 9.0f);  ok = ok && routes() == r0 + 1;   /* (9 px off the middle: still that pad) */
+            click(7, 5, false);        ok = ok && routes() == r0 + 2;
+            click(2, 3, false);        ok = ok && routes() == r0 + 2;   /* (picked, not out) */
+            click(7, 5, true);         ok = ok && routes() == r0 + 1;   /* (right click: out) */
+            click(9, 1, true);         ok = ok && routes() == r0 + 1;   /* (right click on a dark pad: nothing) */
+            std::printf("matrix pads: %s\n", ok ? "ok" : "FAIL");
+            if (!ok) return 2;
+        }
         if (std::getenv("REALWIN")) {   /* (a real window, painted by the system: on a Mac, CoreGraphics) */
             ed->addToDesktop(juce::ComponentPeer::windowHasTitleBar);
             ed->setVisible(true);

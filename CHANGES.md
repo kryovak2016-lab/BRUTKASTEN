@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+- Matrix zoom: a click on the matrix's row names zooms it (with its display); in STUDIO a click on a card's title zooms that card
+- Matrix pads hit reliably: the whole cell around a pad counts. Left click: a dark pad makes a route, a lit one is picked, the picked one goes out; a right click takes a lit route out at once (a right click on a dark pad does nothing). A quick second click works again
 
 ## 1.3
 - SAW > TRI turned the right way round, as on the original: left the saw, right the triangle (both oscillators). Your saved projects and programs keep their sound

@@ -35,6 +35,20 @@ private:
     std::vector<std::unique_ptr<Part>> parts;
     struct Card { juce::Rectangle<float> r; juce::String code, title; juce::Colour c; };
     std::vector<Card> cards;
+
+public:
+    /* the section zoom in STUDIO: a click on a card's title zooms that card */
+    std::vector<szoom::Section> zoomSections() const
+    {
+        std::vector<szoom::Section> v;
+        for (auto &c : cards) {
+            const float tw = (float)c.title.length() * 6.0f * (11.0f / 8.2f) + 14.0f;
+            v.push_back({c.r, juce::Rectangle<float>(c.r.getX() + 14.0f, c.r.getY() - 9.0f, tw, 18.0f)});
+        }
+        return v;
+    }
+
+private:
     juce::Image backdrop;
     float backdropScale = 0.0f;
     bool seqMode = false;
