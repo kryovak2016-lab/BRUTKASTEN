@@ -27,3 +27,9 @@ CPU (Cloud-Kern): 24 Stimmen HIGH ~70 %, ECO ~41 % eines Kerns.
 - C0PYC4T-Aufnahme (Jonathan C, DEEP SCAN) abwarten und Klang danach abstimmen.
 - Manual auf der Homepage (content.py) und Karte zum Release; ManualText/TipsText vorerst von Hand. Icon BRTKSTN #2f8f9d
   (in common/tools/icon/colours.txt noch eintragen).
+
+## Stand 18.12.2026 (abends)
+- Panel 1:1 nach Toms Foto des blauen PolyBrute (nur diese Version, keine Skins mehr): Panel 2576 x 604 Einheiten = Fotopixel, Zeichnung in `src/PbArt.*` (facettierte Knöpfe, Pads, Tasten, Räder, Nussbaum).
+- Neue Parameter: Filter-Level, LFO-Modi, LFO3 Retrig/Single/xLFO1, Delay-/Reverb-Typ, FX Insert/Bypass, Wheel-/Morphee-Modus, Octave, Arp Gate; Matrix 12 Quellen x 32 Ziele (32 Slots).
+- Ohne Funktion (nur Optik wie das Original): Sequencer, MOTION REC, Metro, Swing, Rec; Timbrality kennt Single/Split (kein Layer).
+- Offen: Toms Abnahme der Optik (PR #1 auf `hold`), Klang nach Jonathans DEEP-SCAN-Aufnahme, Homepage-Karte/Manual/Icon-Farbe beim Release.
