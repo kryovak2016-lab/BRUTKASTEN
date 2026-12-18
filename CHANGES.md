@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.4
 - Matrix zoom: a click on the matrix's row names zooms it (with its display); in STUDIO a click on a card's title zooms that card
 - Matrix pads hit reliably: the whole cell around a pad counts. Left click: a dark pad makes a route, a lit one is picked, the picked one goes out; a right click takes a lit route out at once (a right click on a dark pad does nothing). A quick second click works again
 
