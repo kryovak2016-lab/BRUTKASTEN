@@ -32,4 +32,4 @@ CPU (Cloud-Kern): 24 Stimmen HIGH ~70 %, ECO ~41 % eines Kerns.
 - Panel nach Toms Zeichnung (18.12.): oben Klangteil 1:1, rechts Master-Spalte; unten Effects, Motion Rec + SEQ/ARP, Display über der Matrix (A–F | G–L), Morphée hochkant; vorne Ribbon, Studio, Phone; Name auf der Holzleiste (1610 x 886, Platzierung in Fotopixeln, `L::regionOf`).
 - Neue Parameter: Filter-Level, LFO-Modi, LFO3 Retrig/Single/xLFO1, Delay-/Reverb-Typ, FX Insert/Bypass, Wheel-/Morphee-Modus, Octave, Arp Gate; Matrix 12 Quellen x 32 Ziele (32 Slots).
 - Ohne Funktion (nur Optik wie das Original): Sequencer, MOTION REC, Metro, Swing, Rec; Timbrality kennt Single/Split (kein Layer).
-- Offen: Toms Abnahme der Optik (PR #1 auf `hold`), Klang nach Jonathans DEEP-SCAN-Aufnahme, Homepage-Karte/Manual/Icon-Farbe beim Release.
+- Offen: Klang nach Jonathans DEEP-SCAN-Aufnahme, dann `hold` weg. Homepage-PR #205 (Karte, Bild, Manual) als Entwurf, nach dem kompletten Release auf ready + mergen. Icon-Farbe: swtd-common PR #77.
