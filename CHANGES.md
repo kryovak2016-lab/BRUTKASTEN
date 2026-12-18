@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+- The matrix has its own MOD MATRIX tab now: a click on it zooms the matrix (the zoom no longer sat on the AMOUNT knob)
+- Matrix pads: fast clicks turn a pad on and off right away, no waiting
 
 ## 1.5
 - Fixed: stepping through programs fast while playing could mute BRUTKASTEN until it was reloaded
