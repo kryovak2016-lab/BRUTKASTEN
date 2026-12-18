@@ -40,7 +40,7 @@ std::vector<Def> defs()
         /* POLY: two sawtooths a hair apart into the ladder, its envelope biting; B: the Steiner takes over as a band-pass,
            Brute Factor growling, VCO 1 folded - the wheel turns a warm poly into a snarl */
         {"SIG Brut Poly",
-         {{P_V1_TRISAW, 127}, {P_V2_TRISAW, 127}, {P_V2_SQUARE, 30}, {P_V2_FINE, 9}, {P_MX_V1, 108}, {P_MX_V2, 96},
+         {{P_V1_TRISAW, 0}, {P_V2_TRISAW, 0}, {P_V2_SQUARE, 30}, {P_V2_FINE, 9}, {P_MX_V1, 108}, {P_MX_V2, 96},
           {P_RT_V1, 100}, {P_RT_V2, 100}, {P_L_CUT, 455}, {P_L_RES, 75}, {P_L_ENV, 98}, {P_L_DISTO, 28},
           {P_S_CUT, 700}, {P_S_RES, 20}, {P_S_MODE, 0}, {P_SERPAR, 127},
           {P_FE_ATT, 6}, {P_FE_DEC, 59}, {P_FE_SUS, 36}, {P_FE_REL, 49}, {P_FE_VEL, 70},
@@ -51,11 +51,11 @@ std::vector<Def> defs()
           {P_MOD_TYPE, MT_CHORUS}, {P_MOD_MIX, 60}, {P_MOD_RATE, 30}, {P_MOD_DEPTH, 50},
           {P_DLY_MIX, 26}, {P_DLY_TIME, 82}, {P_DLY_FB, 40}, {P_DLY_SYNC, 1}, {P_REV_MIX, 22}, {P_REV_SIZE, 62}},
          {{P_RT_V1, 20}, {P_RT_V2, 40}, {P_S_CUT, 560}, {P_S_RES, 70}, {P_S_MODE, 110}, {P_S_BRUTE, 82}, {P_S_ENV, 92},
-          {P_V1_TRISAW, 40}, {P_V1_METAL, 70}, {P_L_DISTO, 70}, {P_FE_DEC, 71}}},
+          {P_V1_TRISAW, 87}, {P_V1_METAL, 70}, {P_L_DISTO, 70}, {P_FE_DEC, 71}}},
         /* PAD: triangles slowly opening, the Metalizer breathing on LFO 2, both filters in parallel, the chorus and a long
            hall; B: the Steiner a high-pass shimmer, the folds deeper, the hall bigger */
         {"SIG Morph Cathedral",
-         {{P_V1_TRISAW, 20}, {P_V2_TRISAW, 60}, {P_V2_TUNE, 12}, {P_V2_FINE, -7}, {P_MX_V1, 100}, {P_MX_V2, 80},
+         {{P_V1_TRISAW, 107}, {P_V2_TRISAW, 67}, {P_V2_TUNE, 12}, {P_V2_FINE, -7}, {P_MX_V1, 100}, {P_MX_V2, 80},
           {P_RT_V1, 64}, {P_RT_V2, 110}, {P_V1_METAL, 30},
           {P_L_CUT, 520}, {P_L_RES, 79}, {P_L_ENV, 78}, {P_S_CUT, 640}, {P_S_RES, 50}, {P_S_MODE, 20}, {P_SERPAR, 127},
           {P_FE_ATT, 92}, {P_FE_DEC, 87}, {P_FE_SUS, 70}, {P_FE_REL, 83},
@@ -67,12 +67,12 @@ std::vector<Def> defs()
           {P_VINTAGE, 50}, {P_STEREO, 110}, {P_PGM_VOL, 100},
           {P_MOD_TYPE, MT_CHORUS}, {P_MOD_MIX, 90}, {P_MOD_RATE, 22}, {P_MOD_DEPTH, 70},
           {P_REV_MIX, 70}, {P_REV_SIZE, 100}, {P_REV_DAMP, 40}, {P_DLY_MIX, 18}, {P_DLY_TIME, 70}, {P_DLY_FB, 55}},
-         {{P_S_MODE, 64}, {P_S_CUT, 720}, {P_S_RES, 74}, {P_V1_METAL, 92}, {P_V2_TRISAW, 110}, {P_L_CUT, 600},
+         {{P_S_MODE, 64}, {P_S_CUT, 720}, {P_S_RES, 74}, {P_V1_METAL, 92}, {P_V2_TRISAW, 17}, {P_L_CUT, 600},
           {P_REV_SIZE, 120}, {P_MAT_A + 1, 30}}},
         /* BASS: a sawtooth and VCO 2's sub through the Steiner, Brute Factor a little in, the ladder's Disto behind it in
            series; B: FM 2 > 1 and Brute Factor up - the wheel makes it bark */
         {"SIG Brute Bass",
-         {{P_V1_TRISAW, 127}, {P_V1_TUNE, -12}, {P_V2_TUNE, -12}, {P_V2_TRISAW, 0}, {P_V2_SQUARE, 100}, {P_V2_SUB, 90},
+         {{P_V1_TRISAW, 0}, {P_V1_TUNE, -12}, {P_V2_TUNE, -12}, {P_V2_TRISAW, 127}, {P_V2_SQUARE, 100}, {P_V2_SUB, 90},
           {P_MX_V1, 115}, {P_MX_V2, 90}, {P_RT_V1, 0}, {P_RT_V2, 0}, {P_SERPAR, 0},
           {P_S_CUT, 470}, {P_S_RES, 46}, {P_S_BRUTE, 36}, {P_S_ENV, 100}, {P_L_CUT, 690}, {P_L_RES, 49}, {P_L_DISTO, 46},
           {P_FE_ATT, 0}, {P_FE_DEC, 49}, {P_FE_SUS, 20}, {P_FE_REL, 27}, {P_FE_VEL, 80},

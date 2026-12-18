@@ -1193,9 +1193,9 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     tgt[SM_PANR] = std::sin(th) * 1.41421f;
     tgt[SM_INC1] = inc1;
     tgt[SM_INC2] = inc2;
-    tgt[SM_TS1] = u01((float)P[P_V1_TRISAW] / 127.0f + M[MD_V1_SHAPE]);
+    tgt[SM_TS1] = u01(1.0f - ((float)P[P_V1_TRISAW] / 127.0f + M[MD_V1_SHAPE]));   /* (the knob: left saw, right triangle, as on the original; SM_TS: how much saw) */
     tgt[SM_SQ1] = (float)P[P_V1_SQUARE] / 127.0f;
-    tgt[SM_TS2] = u01((float)P[P_V2_TRISAW] / 127.0f + M[MD_V2_SHAPE]);
+    tgt[SM_TS2] = u01(1.0f - ((float)P[P_V2_TRISAW] / 127.0f + M[MD_V2_SHAPE]));
     tgt[SM_SQ2] = (float)P[P_V2_SQUARE] / 127.0f;
     tgt[SM_PW1] = u01((float)P[P_V1_PW] / 127.0f + 0.5f * M[MD_PW1]);
     tgt[SM_PW2] = u01((float)P[P_V2_PW] / 127.0f + 0.5f * M[MD_PW2]);
@@ -1263,7 +1263,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
             ae *= f * f * (3.0f - 2.0f * f);
         }
         const float fe = v.e[0].v;
-        /* the waves: TRI > SAW, then the SQUARE over it */
+        /* the waves: SAW > TRI, then the SQUARE over it */
         auto setW = [](OWave &w, float ts, float sq, float pwk) {
             sq = clampf(sq, 0.0f, 1.0f);
             w.wTri = (1.0f - ts) * (1.0f - sq);
