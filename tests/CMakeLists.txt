@@ -16,3 +16,6 @@ if(MSVC)
 else()
     target_compile_options(engine_tests PRIVATE -O2 -Wall -Wextra)
 endif()
+
+add_executable(calib calib.cpp ${R}/dsp/Engine.cpp ${R}/dsp/Params.cpp ${R}/dsp/Presets.cpp)
+target_include_directories(calib PRIVATE ${R}/dsp ${R}/common)

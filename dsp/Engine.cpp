@@ -1055,14 +1055,14 @@ void Engine::envChunk(Env &e, int ei, const Voice &v, float *tgt, float *k, int 
         break;
     }
     case ES_DEC: {
-        float T = envCalSec(1, (float)Q[1]) * tsc;
+        float T = envCalSec(1, (float)Q[1]) * tsc * 1.8f;   /* (measured on a PolyBrute 12: its decays some 1.8x the Take 5's) */
         *tgt = sus;
         *k = 1.0f - std::exp(-4.6f / (T * sr));
         *mode = 1;
         break;
     }
     case ES_REL: {
-        float T = envCalSec(2, (float)Q[3]) * tsc;
+        float T = envCalSec(2, (float)Q[3]) * tsc * 1.8f;   /* (its release on the same curve) */
         *tgt = 0.0f;
         *k = 1.0f - std::exp(-4.6f / (T * sr));
         *mode = 1;
@@ -1145,7 +1145,8 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     const float mcut = ((float)P[P_M_CUT] - 64.0f) / 64.0f * 5.0f + M[MD_M_CUT] * 5.0f + (mpe && v.ch >= 2 ? v.mslide * 5.0f : 0.0f);
     const float common = mcut + trk + vcm[v.idx].cutoff + slop * 0.12f * v.dr2;
     float sCut = (float)P[P_S_CUT] * (10.0f / 1023.0f) + common + M[MD_S_CUT] * 5.0f;
-    float lCut = (float)P[P_L_CUT] * (10.0f / 1023.0f) + common + M[MD_L_CUT] * 5.0f;
+    /* (measured on a PolyBrute 12: the ladder's cutoff runs exponentially from about 16 Hz to 24 kHz, 10.6 octaves) */
+    float lCut = (float)P[P_L_CUT] * (10.6f / 1023.0f) - 0.28f + common + M[MD_L_CUT] * 5.0f;
     float sEnv = ((float)P[P_S_ENV] - 64.0f) / 64.0f * 8.0f * fvel, lEnv = ((float)P[P_L_ENV] - 64.0f) / 64.0f * 8.0f * fvel;
     /* the amplifier: velocity, the matrix */
     float ampAmt = (1.0f - (float)P[P_AE_VEL] / 127.0f * (1.0f - v.vel)) * clampf(1.0f + M[MD_AMP], 0.0f, 2.0f) * vcm[v.idx].level;
@@ -1277,8 +1278,10 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
         const float sO = cur[SM_SCUT] + cur[SM_SENV] * fe, lO = cur[SM_LCUT] + cur[SM_LENV] * fe;
         const float sk = 2.0f - 1.98f * std::sqrt(cur[SM_SRES]);
         const float rL = cur[SM_LRES];
-        const float kL = 4.6f * std::pow(rL, 0.8f);
+        const float kL = 5.4f * std::pow(rL, 2.3f);
+        const float rGain = 1.0f + 1.2f * std::pow(rL, 6.0f);   /* (measured: at full resonance it sings some 7 dB over the plain sound) */   /* (measured: little peak below 3/4, self-oscillation only at the top) */
         const float drvL = 1.0f + 5.0f * cur[SM_DISTO] * cur[SM_DISTO];
+        const float dGain = fexp2(0.83f * std::pow(cur[SM_DISTO], 0.6f));   /* (measured: DISTO makes it some 3-4 dB louder, early in its travel) */
         const float brute = cur[SM_BRUTE] * cur[SM_BRUTE] * 1.9f;
         const float metal = cur[SM_METAL], fm = cur[SM_FM] * cur[SM_FM] * 5.0f, subG = cur[SM_SUB];
         const float mode = cur[SM_SMODE], sp = cur[SM_SERPAR];
@@ -1342,8 +1345,8 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
             float S = G * G * G * v.fs[0] / (1.0f + G0) + G * G * v.fs[1] / (1.0f + G0) + G * v.fs[2] / (1.0f + G0) + v.fs[3] / (1.0f + G0);
             float G4 = G * G * G * G;
             float lc = clampf(lo2, 0.0f, 10.0f);
-            float km = kL * (lc < 7.5f ? 0.8f + 0.4f * lc / 7.5f : 1.2f - 0.3f * minf(1.0f, (lc - 7.5f) / 1.9f));
-            float uu = softT((xl * (1.0f + 0.1f * km) - km * S) / (1.0f + km * G4));
+            float km = kL * (lc < 7.5f ? 0.95f + 0.25f * lc / 7.5f : 1.2f - 0.3f * minf(1.0f, (lc - 7.5f) / 1.9f));
+            float uu = softT((xl * (1.0f + 0.45f * km) - km * S) / (1.0f + km * G4));   /* (the measured ladder loses only 2-3 dB of body at high resonance) */
             float y0 = uu;
             for (int st = 0; st < 4; st++) {
                 float vs = (y0 - v.fs[st]) * G;
@@ -1351,7 +1354,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
                 v.fs[st] = y + vs;
                 y0 = st == 0 ? softT(y * 1.15f) * (1.0f / 1.15f) : y;
             }
-            float yL = y0 * 2.0f / drvL * (1.0f + 0.35f * cur[SM_DISTO]);
+            float yL = y0 * 2.0f / drvL * (1.0f + 0.35f * cur[SM_DISTO]) * dGain * (1.0f + (rGain - 1.0f) * clampf(9.5f - lc, 0.0f, 1.0f));
             yos[q] = sp * yS * sLv + yL * lLv;
         }
         float y;
