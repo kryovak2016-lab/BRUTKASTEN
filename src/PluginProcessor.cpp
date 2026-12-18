@@ -228,6 +228,9 @@ bool BrkProcessor::programFromXml(const juce::XmlElement &x, Program &p)
     std::snprintf(p.name, NAME_LEN, "%s", x.getStringAttribute("name", "Program").substring(0, NAME_LEN - 1).toRawUTF8());
     for (int i = 0; i < NPARAM; i++)
         p.p[i] = (int16_t)juce::jlimit(PARAMS[i].lo, PARAMS[i].hi, x.getIntAttribute(PARAMS[i].id, PARAMS[i].def));
+    for (int i = 0; i < NMORPH; i++)   /* (a program without a B side: B is its A) */
+        if (!x.hasAttribute(PARAMS[P_B0 + i].id))
+            p.p[P_B0 + i] = p.p[i];
     juce::MemoryBlock mb;
     if (mb.fromBase64Encoding(x.getStringAttribute("seq")) && mb.getSize() == sizeof p.seq)
         std::memcpy(&p.seq, mb.getData(), sizeof p.seq);
@@ -244,9 +247,9 @@ void BrkProcessor::loadUserPrograms()
     userFiles.clear();
     userCategories.clear();
     /* every subfolder is a category (Bass, Pads ...); loose files first, the old bank (Legacy) last */
-    for (auto &e : swtd::presets::scan(programFolder(), "*.obm", {"BRUTKASTEN"}))
+    for (auto &e : swtd::presets::scan(programFolder(), "*.brk", {"BRUTKASTEN"}))
         if (auto &f = e.file; auto xml = juce::XmlDocument::parse(f))
-            if (xml->hasTagName("OBMPROGRAM")) {
+            if (xml->hasTagName("BRKPROGRAM")) {
                 Program p;
                 if (programFromXml(*xml, p)) {
                     userPrograms.push_back(p);
@@ -263,11 +266,11 @@ int BrkProcessor::writeProgram(const juce::String &name)
         return -1;
     Program p = currentProgram();
     std::snprintf(p.name, NAME_LEN, "%s", clean.toRawUTF8());
-    juce::XmlElement xml("OBMPROGRAM");
+    juce::XmlElement xml("BRKPROGRAM");
     programToXml(p, xml);
     auto folder = programFolder();
     folder.createDirectory();
-    if (!xml.writeTo(folder.getChildFile(juce::File::createLegalFileName(clean) + ".obm")))
+    if (!xml.writeTo(folder.getChildFile(juce::File::createLegalFileName(clean) + ".brk")))
         return -1;
     setProgramName(clean);
     loadUserPrograms();
@@ -365,6 +368,12 @@ void BrkProcessor::handleMidi(const juce::MidiMessage &m)
         case 2: engine.breath(v); break;
         case 4: engine.foot(v); break;
         case 11: engine.expression(v); break;
+        /* the PolyBrute's own: the MORPH knob, the ribbon, the Morphée's three axes */
+        case 3: engine.setParam(P_MORPH, m.getControllerValue()); break;
+        case 9: engine.setParam(P_RIBBON, m.getControllerValue()); break;
+        case 114: engine.setParam(P_MPH_X, m.getControllerValue()); break;
+        case 115: engine.setParam(P_MPH_Y, m.getControllerValue()); break;
+        case 89: engine.setParam(P_MPH_Z, m.getControllerValue()); break;
         case 120: engine.panic(); clearHeld(); break;
         case 123: engine.allOff(); clearHeld(); break;
         case 121:
@@ -546,7 +555,7 @@ void BrkProcessor::getStateInformation(juce::MemoryBlock &destData)
     state.setProperty("mpe", mpeOn.load(), nullptr);
     midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
-    auto *pg = xml->createNewChildElement("OBMPROGRAM");
+    auto *pg = xml->createNewChildElement("BRKPROGRAM");
     programToXml(currentProgram(), *pg);
     copyXmlToBinary(*xml, destData);
 }
@@ -558,7 +567,7 @@ void BrkProcessor::setStateInformation(const void *data, int sizeInBytes)
         return;
     Program p;
     bool hasProg = false;
-    if (auto *pg = xml->getChildByName("OBMPROGRAM")) {
+    if (auto *pg = xml->getChildByName("BRKPROGRAM")) {
         hasProg = programFromXml(*pg, p);
         xml->removeChildElement(pg, true);
     }

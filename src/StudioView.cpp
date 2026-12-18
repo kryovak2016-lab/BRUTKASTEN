@@ -367,7 +367,7 @@ public:
         auto t = [&](int p) { return (float)proc.value(p) / 127.0f * seg; };
         float sus = r.getBottom() - r.getHeight() * (float)proc.value(ps) / 127.0f;
         juce::Point<float> p0(r.getX(), r.getBottom()), p1(p0.x + t(pa) + 2, r.getY()), p2(p1.x + t(pd) + 2, sus), p3(p2.x + seg * 0.7f, sus),
-            p4(p3.x + (proc.value(f5::P_DECAY_SW) ? t(pr) : 2.0f) + 2, r.getBottom());   /* (the DECAY switch: the release as the decay) */
+            p4(p3.x + t(pr) + 2, r.getBottom());
         return {p0, p1, p2, p3, p4};
     }
     void paint(juce::Graphics &g) override
@@ -399,7 +399,7 @@ public:
     }
     void poll() override
     {
-        int s = proc.value(pa) * 7 + proc.value(pd) * 131 + proc.value(ps) * 1777 + proc.value(pr) * 31337 + proc.value(f5::P_DECAY_SW) * 7;
+        int s = proc.value(pa) * 7 + proc.value(pd) * 131 + proc.value(ps) * 1777 + proc.value(pr) * 31337;
         if (s != sum) { sum = s; repaint(); }
     }
     swtd::Found tip() override { swtd::Found f; int p = hot == 1 ? pa : hot == 2 ? pd : hot == 4 ? pr : hot == 3 ? ps : -1; f.param = p >= 0 ? proc.param(p) : nullptr; f.label = "Envelope"; return f; }
@@ -451,7 +451,7 @@ private:
 class FilterGraph : public Part
 {
 public:
-    explicit FilterGraph(BrkProcessor &p, Colour c) : proc(p), colour(c) {}
+    FilterGraph(BrkProcessor &p, int cut, int res, int mode, Colour c) : proc(p), pc(cut), pe(res), pm(mode), colour(c) {}
     static float hzOf(int v) { return 20.0f * std::exp2((float)v * 10.0f / 1023.0f); }
     float xOf(float hz, juce::Rectangle<float> r) const { return r.getX() + r.getWidth() * std::log2(hz / 20.0f) / 10.0f; }
     float dbY(float db, juce::Rectangle<float> r) const { return r.getY() + r.getHeight() * (0.3f - db / 60.0f); }
@@ -461,16 +461,16 @@ public:
         litBox(g, r, colour, false, false);
         auto in = r.reduced(8.0f, 10.0f);
         for (float hz : {100.0f, 1000.0f, 10000.0f}) { g.setColour(colour.withAlpha(0.07f)); g.fillRect(xOf(hz, in), in.getY(), 1.0f, in.getHeight()); }
-        const float fc = 20.0f * std::exp2((float)proc.value(P_CUTOFF) * 10.0f / 1023.0f), res = (float)proc.value(P_EMPH) / 127.0f;
-        const float k = 2.0f - 1.94f * std::sqrt(res), md = proc.value(P_FMODE) ? 1.0f : 0.0f;
-        const bool bp = false;
-        const float lw = juce::jlimit(0.0f, 1.0f, 2.0f - 2.0f * md), hw = juce::jlimit(0.0f, 1.0f, 2.0f * md);
+        const float fc = 20.0f * std::exp2((float)proc.value(pc) * 10.0f / 1023.0f), res = (float)proc.value(pe) / 127.0f;
+        const float k = 2.0f - 1.94f * std::sqrt(res), md = pm >= 0 ? (float)proc.value(pm) / 127.0f : 0.0f;
+        const bool bp = pm >= 0 && md > 0.75f;
+        const float lw = pm >= 0 ? juce::jlimit(0.0f, 1.0f, 1.0f - 2.0f * md) : 1.0f, hw = pm >= 0 ? juce::jlimit(0.0f, 1.0f, md < 0.5f ? 2.0f * md : 2.0f - 2.0f * md) : 0.0f;
         juce::Path line;
         for (int i = 0; i <= 200; i++) {
             float x = in.getX() + in.getWidth() * (float)i / 200.0f, hz = 20.0f * std::exp2(10.0f * (float)i / 200.0f);
             float w = hz / fc, re = 1.0f - w * w, im = k * w, den = re * re + im * im + 1e-9f;
             float nr = bp ? 0.0f : lw - hw * w * w, ni = bp ? k * w * 1.5f * (0.55f + 0.45f * k) : 0.0f;
-            float db = juce::jlimit(-58.0f, 24.0f, 2.0f * 20.0f * std::log10(std::sqrt((nr * nr + ni * ni) / den) + 1e-6f));   /* (four poles: twice the slope) */
+            float db = juce::jlimit(-58.0f, 24.0f, (pm >= 0 ? 1.0f : 2.0f) * 20.0f * std::log10(std::sqrt((nr * nr + ni * ni) / den) + 1e-6f));   /* (four poles: twice the slope) */
             float y = juce::jmin(dbY(db, in), in.getBottom());
             if (!i) line.startNewSubPath(x, y); else line.lineTo(x, y);
         }
@@ -482,20 +482,20 @@ public:
         for (float hz : {100.0f, 1000.0f, 10000.0f})
             dotText(g, hz < 1000 ? "100" : hz < 10000 ? "1K" : "10K", juce::Rectangle<float>(xOf(hz, in) - 20, in.getBottom() - 11, 40, 10), 8.0f, colour,
                     juce::Justification::centred, false);
-        juce::String mode = md > 0.5f ? "HI: HIGH PASS 24 dB" : "LO: LOW PASS 24 dB";
+        juce::String mode = pm < 0 ? "LADDER: LOW PASS 24 dB" : md < 0.25f ? "STEINER: LOW PASS 12 dB" : md < 0.75f ? "STEINER: HIGH PASS 12 dB" : "STEINER: BAND PASS 12 dB";
         dotText(g, mode, in.removeFromTop(12).removeFromRight(150), 9.0f, colour, juce::Justification::centredRight);
     }
     juce::Point<float> handle(juce::Rectangle<float> in) const
     {
-        return {juce::jlimit(in.getX(), in.getRight(), xOf(20.0f * std::exp2((float)proc.value(P_CUTOFF) * 10.0f / 1023.0f), in)),
-                in.getY() + in.getHeight() * (0.62f - 0.5f * (float)proc.value(P_EMPH) / 127.0f)};
+        return {juce::jlimit(in.getX(), in.getRight(), xOf(20.0f * std::exp2((float)proc.value(pc) * 10.0f / 1023.0f), in)),
+                in.getY() + in.getHeight() * (0.62f - 0.5f * (float)proc.value(pe) / 127.0f)};
     }
     void poll() override
     {
-        int s = proc.value(P_CUTOFF) + proc.value(P_EMPH) * 1100 + proc.value(P_FMODE) * 151111;
+        int s = proc.value(pc) + proc.value(pe) * 1100 + (pm >= 0 ? proc.value(pm) : 0) * 151111;
         if (s != sum) { sum = s; repaint(); }
     }
-    swtd::Found tip() override { swtd::Found f; f.param = proc.param(P_CUTOFF); f.label = "Cutoff"; return f; }
+    swtd::Found tip() override { swtd::Found f; f.param = proc.param(pc); f.label = "Cutoff"; return f; }
     void mouseMove(const juce::MouseEvent &e) override
     {
         bool h = handle(getLocalBounds().toFloat().reduced(9.0f, 11.0f)).getDistanceFrom(e.position) < 14;
@@ -503,21 +503,22 @@ public:
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
-        if (hostMenu(*this, e, proc.param(P_CUTOFF))) return;
-        sf = proc.value(P_CUTOFF); sr = proc.value(P_EMPH);
-        e1 = std::make_unique<Edit>(proc.param(P_CUTOFF)); e2 = std::make_unique<Edit>(proc.param(P_EMPH));
+        if (hostMenu(*this, e, proc.param(pc))) return;
+        sf = proc.value(pc); sr = proc.value(pe);
+        e1 = std::make_unique<Edit>(proc.param(pc)); e2 = std::make_unique<Edit>(proc.param(pe));
     }
     void mouseDrag(const juce::MouseEvent &e) override
     {
         if (!e1) return;
         float w = (float)getWidth() - 18.0f;
-        setI(proc.param(P_CUTOFF), sf + (int)std::lround((float)e.getDistanceFromDragStartX() / w * 1023.0f));
-        setI(proc.param(P_EMPH), sr + (int)std::lround(-(float)e.getDistanceFromDragStartY() / ((float)getHeight() * 0.5f) * 127.0f));
+        setI(proc.param(pc), sf + (int)std::lround((float)e.getDistanceFromDragStartX() / w * 1023.0f));
+        setI(proc.param(pe), sr + (int)std::lround(-(float)e.getDistanceFromDragStartY() / ((float)getHeight() * 0.5f) * 127.0f));
     }
     void mouseUp(const juce::MouseEvent &) override { e1.reset(); e2.reset(); }
     void mouseExit(const juce::MouseEvent &) override { hot = false; repaint(); }
 
 private:
+    int pc = 0, pe = 0, pm = -1;
     BrkProcessor &proc;
     Colour colour;
     int sum = -1, sf = 0, sr = 0;
@@ -746,149 +747,170 @@ swtd::Found StudioView::tipAt(juce::Component &c, juce::Point<int>)
 
 void StudioView::build()
 {
-    auto P = [this](int i) { return [this, i]() -> juce::RangedAudioParameter * { return proc.param(i); }; };
+    /* every control on the side MORPH's EDIT A / EDIT B chose (the panel's) */
+    auto P = [this](int i) { return [this, i]() -> juce::RangedAudioParameter * { return proc.param(panel.side(i)); }; };
     auto G = [this](const char *id) { return [this, id]() -> juce::RangedAudioParameter * { return proc.apvts.getParameter(id); }; };
     constexpr float KW = 70.0f, KH = 80.0f;
-    auto knob = [&](float x, float y, std::function<juce::RangedAudioParameter *()> t, const char *l, Colour c, float d = 38.0f) {
-        add<SKnob>(std::move(t), l, c, d)->setBounds((int)x, (int)y, (int)KW, (int)KH);
+    auto knob = [&](float x, float y, int p, const char *l, Colour c, float d = 34.0f) {
+        add<SKnob>(P(p), l, c, d)->setBounds((int)x, (int)y, (int)KW, (int)KH);
     };
-    auto tog = [&](float x, float y, float w, std::function<juce::RangedAudioParameter *()> t, const char *l, Colour c) {
-        add<SSeg>(juce::StringArray{l}, c, std::move(t))->setBounds((int)x, (int)y, (int)w, 24);
+    auto tog = [&](float x, float y, float w, int p, const char *l, Colour c) {
+        add<SSeg>(juce::StringArray{l}, c, P(p))->setBounds((int)x, (int)y, (int)w, 24);
     };
+    auto list = [&](float x, float y, float w, int p, const char *l, Colour c) { add<SList>(P(p), l, c)->setBounds((int)x, (int)y, (int)w, 24); };
     auto card = [&](float x, float y, float w, float h, const char *code, const char *t, Colour c) { cards.push_back({{x, y, w, h}, code, t, c}); };
 
-    /* ---- header: the program (< >), HOST SYNC, MASTER, PHONE, WRITE, PANEL */
+    /* ---- header: the program (< >), EDIT A / B, HOST SYNC, MASTER, PHONE, WRITE, PANEL */
     {
         add<GlassButton>("<", [this](juce::Component &) { step(-1); }, CY)->setBounds(420, 12, 36, 50);
-        add<ProgDisplay>(proc, panel)->setBounds(460, 10, 600, 54);
-        add<GlassButton>(">", [this](juce::Component &) { step(1); }, CY)->setBounds(1064, 12, 36, 50);
-        add<SSeg>(juce::StringArray{"HOST SYNC"}, CY, G("host_sync"))->setBounds(1124, 28, 156, 22);
-        knob(1292, 2, G("volume"), "MASTER", CY, 22);
-        add<GlassButton>("PHONE", [this](juce::Component &c) { proc.remote.showPanel(*this, c.getBounds().expanded(0, 4)); }, PU)->setBounds(1400, 16, 100, 42);
-        add<GlassButton>("WRITE", [this](juce::Component &) { panel.writeDialog(); }, CY)->setBounds(1680, 16, 100, 42);
-        add<GlassButton>("PANEL", [this](juce::Component &) { if (onPanel) onPanel(); }, CY)->setBounds(1790, 16, 212, 42);
-        add<GlassButton>("SEQ", [this](juce::Component &) { setSeq(!seqMode); }, AM)->setBounds(1540, 16, 120, 42);
+        add<ProgDisplay>(proc, panel)->setBounds(460, 10, 560, 54);
+        add<GlassButton>(">", [this](juce::Component &) { step(1); }, CY)->setBounds(1024, 12, 36, 50);
+        add<GlassButton>("EDIT A", [this](juce::Component &) { panel.editB = false; repaint(); }, AM)->setBounds(1080, 16, 90, 42);
+        add<GlassButton>("EDIT B", [this](juce::Component &) { panel.editB = true; repaint(); }, AM)->setBounds(1176, 16, 90, 42);
+        add<SSeg>(juce::StringArray{"HOST SYNC"}, CY, G("host_sync"))->setBounds(1284, 28, 140, 22);
+        add<SKnob>(G("volume"), "MASTER", CY, 22.0f)->setBounds(1430, 2, 70, 80);
+        add<GlassButton>("PHONE", [this](juce::Component &c) { proc.remote.showPanel(*this, c.getBounds().expanded(0, 4)); }, PU)->setBounds(1520, 16, 100, 42);
+        add<GlassButton>("WRITE", [this](juce::Component &) { panel.writeDialog(); }, CY)->setBounds(1640, 16, 100, 42);
+        add<GlassButton>("PANEL", [this](juce::Component &) { if (onPanel) onPanel(); }, CY)->setBounds(1760, 16, 242, 42);
     }
     nHeader = parts.size();
 
-    /* ---- row 1: the oscillators, the mixer, the filter, its contour, the loudness contour */
-    const float Y1 = 96, H1 = 310;
+    /* ---- row 1: the oscillators, the mixer, the two filters */
+    const float Y1 = 92, H1 = 330;
     {
         float x = 18;
-        card(x, Y1, 560, H1, "01", "OSCILLATOR BANK", CY);
-        const int rg[4] = {P_O1_RANGE, P_O2_RANGE, P_O3_RANGE, P_O4_RANGE}, wv[4] = {P_O1_WAVE, P_O2_WAVE, P_O3_WAVE, P_O4_WAVE};
-        const int fq[4] = {P_TUNE, P_O2_FREQ, P_O3_FREQ, P_O4_FREQ};
-        const char *nm[4] = {"OSC 1", "OSC 2", "OSC 3", "OSC 4"};
-        for (int i = 0; i < 4; i++) {
-            float y = Y1 + 34 + (float)i * 44;
-            add<SList>(P(rg[i]), nm[i], CY)->setBounds((int)x + 12, (int)y, 180, 24);
-            add<SList>(P(wv[i]), "", CY)->setBounds((int)x + 200, (int)y, 196, 24);
-            knob(x + 12 + (float)i * 76, Y1 + 216, P(fq[i]), i == 0 ? "TUNE" : i == 1 ? "FREQ 2" : i == 2 ? "FREQ 3" : "FREQ 4", CY, 30);
-        }
-        add<SList>(P(P_MODE), "MODE", CY)->setBounds((int)x + 410, (int)Y1 + 34, 138, 24);
-        tog(x + 410, Y1 + 78, 138, P(P_AUTODAMP), "AUTO DAMP", CY);
-        tog(x + 410, Y1 + 166, 138, P(P_O4_KEY), "OSC 4 KEY", CY);
+        card(x, Y1, 560, H1, "01", "VCO 1  VCO 2", CY);
+        const int v1[6] = {P_V1_TUNE, P_V1_FINE, P_V1_TRISAW, P_V1_SQUARE, P_V1_PW, P_V1_METAL};
+        const char *n1[6] = {"TUNE", "FINE", "TRI>SAW", "SQUARE", "PW", "METALIZER"};
+        for (int i = 0; i < 6; i++)
+            knob(x + 12 + 76.0f * (float)i, Y1 + 34, v1[i], n1[i], CY);
+        tog(x + 12, Y1 + 122, 120, P_SYNC, "SYNC 1>2", CY);
+        const int v2[7] = {P_V2_TUNE, P_V2_FINE, P_V2_TRISAW, P_V2_SQUARE, P_V2_PW, P_V2_SUB, P_FM};
+        const char *n2[7] = {"TUNE 2", "FINE 2", "TRI>SAW", "SQUARE", "PW", "SUB", "FM 2>1"};
+        for (int i = 0; i < 7; i++)
+            knob(x + 12 + 76.0f * (float)i, Y1 + 162, v2[i], n2[i], CY);
     }
     {
         float x = 588;
-        card(x, Y1, 600, H1, "02", "MIXER  FILTER", CY);
-        const int mv[4] = {P_O1_VOL, P_O2_VOL, P_O3_VOL, P_O4_VOL}, mo[4] = {P_O1_ON, P_O2_ON, P_O3_ON, P_O4_ON};
-        for (int i = 0; i < 4; i++) {
-            knob(x + 12 + (float)i * 66, Y1 + 30, P(mv[i]), i == 0 ? "OSC 1" : i == 1 ? "OSC 2" : i == 2 ? "OSC 3" : "OSC 4", CY, 32);
-            tog(x + 16 + (float)i * 66, Y1 + 112, 58, P(mo[i]), "ON", CY);
+        card(x, Y1, 360, H1, "02", "MIXER  NOISE", CY);
+        const int lv[3] = {P_MX_V1, P_MX_V2, P_MX_N}, rt[3] = {P_RT_V1, P_RT_V2, P_RT_N};
+        const char *ln[3] = {"VCO 1", "VCO 2", "NOISE"}, *rn[3] = {"ROUTE 1", "ROUTE 2", "ROUTE N"};
+        for (int i = 0; i < 3; i++) {
+            knob(x + 12 + 76.0f * (float)i, Y1 + 34, lv[i], ln[i], CY);
+            knob(x + 12 + 76.0f * (float)i, Y1 + 134, rt[i], rn[i], CY);
         }
-        knob(x + 12, Y1 + 146, P(P_NOISE_VOL), "NOISE", CY, 32);
-        tog(x + 16, Y1 + 228, 58, P(P_NOISE_ON), "ON", CY);
-        add<SList>(P(P_NOISE_PINK), "", CY)->setBounds((int)x + 12, (int)Y1 + 258, 120, 24);
-        knob(x + 144, Y1 + 146, P(P_EXT_VOL), "FEEDBACK", CY, 32);
-        tog(x + 148, Y1 + 228, 58, P(P_EXT_ON), "ON", CY);
-        add<FilterGraph>(proc, CY)->setBounds((int)x + 284, (int)Y1 + 32, 304, 140);
-        knob(x + 284, Y1 + 180, P(P_CUTOFF), "CUTOFF", CY);
-        knob(x + 360, Y1 + 180, P(P_EMPH), "EMPHASIS", CY);
-        knob(x + 436, Y1 + 180, P(P_CONTOUR), "CONTOUR", CY);
-        knob(x + 512, Y1 + 180, P(P_VEL_FLT), "VELOCITY", CY);
-        add<SList>(P(P_FMODE), "MODE", CY)->setBounds((int)x + 284, (int)Y1 + 270, 150, 24);
-        tog(x + 440, Y1 + 270, 70, P(P_KB1), "KB 1", CY);
-        tog(x + 516, Y1 + 270, 70, P(P_KB2), "KB 2", CY);
+        knob(x + 240, Y1 + 34, P_N_COLOR, "COLOR", CY);
+        knob(x + 240, Y1 + 134, P_PGM_VOL, "PGM VOL", CY);
     }
-    auto env = [&](float x, const char *code, const char *t, Colour c, int a, int d, int s) {
-        card(x, Y1, 400, H1, code, t, c);
-        add<EnvGraph>(proc, a, d, s, d, c)->setBounds((int)x + 12, (int)Y1 + 32, 376, 140);
-        for (int i = 0; i < 3; i++)
-            knob(x + 12 + (float)i * 76, Y1 + 180, P(a + i), i == 0 ? "ATTACK" : i == 1 ? "DECAY" : "SUSTAIN", c);
-        tog(x + 240, Y1 + 200, 140, P(P_DECAY_SW), "DECAY (REL)", c);
-    };
-    env(1198, "03", "FILTER CONTOUR", CY, P_FE_ATT, P_FE_DEC, P_FE_SUS);
-    env(1608, "04", "LOUDNESS CONTOUR", CY, P_AE_ATT, P_AE_DEC, P_AE_SUS);
-    knob(1608 + 240, Y1 + 236, P(P_VEL_AMP), "VELOCITY", CY, 30);
+    {
+        float x = 958;
+        card(x, Y1, 520, H1, "03", "STEINER-PARKER", CY);
+        add<FilterGraph>(proc, P_S_CUT, P_S_RES, P_S_MODE, CY)->setBounds((int)x + 12, (int)Y1 + 32, 496, 120);
+        const int k[5] = {P_S_CUT, P_S_RES, P_S_BRUTE, P_S_MODE, P_S_ENV};
+        const char *n[5] = {"CUTOFF", "RESO", "BRUTE", "LP>HP>BP", "ENV AMT"};
+        for (int i = 0; i < 5; i++)
+            knob(x + 12 + 76.0f * (float)i, Y1 + 158, k[i], n[i], CY);
+        knob(x + 12 + 76.0f * 5.0f, Y1 + 158, P_FFM_V2, "VCO2 FM", CY);
+        knob(x + 12, Y1 + 240, P_SERPAR, "SER>PAR", CY);
+        knob(x + 88, Y1 + 240, P_M_CUT, "MASTER", CY);
+        knob(x + 164, Y1 + 240, P_KTRACK, "KEYTRACK", CY);
+    }
+    {
+        float x = 1488;
+        card(x, Y1, 514, H1, "04", "LADDER", CY);
+        add<FilterGraph>(proc, P_L_CUT, P_L_RES, -1, CY)->setBounds((int)x + 12, (int)Y1 + 32, 490, 120);
+        const int k[5] = {P_L_CUT, P_L_RES, P_L_DISTO, P_L_ENV, P_FFM_N};
+        const char *n[5] = {"CUTOFF", "RESO", "DISTO", "ENV AMT", "NOISE FM"};
+        for (int i = 0; i < 5; i++)
+            knob(x + 12 + 76.0f * (float)i, Y1 + 158, k[i], n[i], CY);
+    }
 
-    /* ---- row 2: the modulation, the effects, the clock and the sequencer, the player */
-    const float Y2 = 430, H2 = 316;
+    /* ---- row 2: the envelopes, the LFOs */
+    const float Y2 = 436, H2 = 290;
     {
         float x = 18;
-        card(x, Y2, 410, H2, "05", "MODULATION", CY);
-        knob(x + 12, Y2 + 34, P(P_MODMIX), "MOD MIX", CY);
-        add<SList>(P(P_MODSRC_A), "A", CY)->setBounds((int)x + 96, (int)Y2 + 40, 140, 24);
-        add<SList>(P(P_MODSRC_B), "B", CY)->setBounds((int)x + 248, (int)Y2 + 40, 140, 24);
-        tog(x + 96, Y2 + 74, 140, P(P_OSC_MOD), "OSC MOD", CY);
-        tog(x + 248, Y2 + 74, 140, P(P_FMOD), "FILTER MOD", CY);
-        /* the two LFOs: rate and amount, the shape and where it goes */
-        for (int l = 0; l < 2; l++) {
-            const float y = Y2 + 112.0f + 84.0f * (float)l;
-            knob(x + 12, y, P(l ? P_LFO2_RATE : P_LFO_RATE), l ? "LFO 2 RATE" : "LFO 1 RATE", CY);
-            knob(x + 88, y, P(l ? P_LFO2_AMT : P_LFO_AMT), "AMOUNT", CY);
-            add<SList>(P(l ? P_LFO2_SHAPE : P_LFO_SHAPE), "", CY)->setBounds((int)x + 168, (int)y + 20, 112, 24);
-            add<SList>(P(l ? P_LFO2_DEST : P_LFO_DEST), "TO", CY)->setBounds((int)x + 288, (int)y + 20, 112, 24);
+        card(x, Y2, 1000, H2, "05", "VCF ENV  VCA ENV  MOD ENV", AM);
+        const int a[3] = {P_FE_ATT, P_AE_ATT, P_ME_ATT}, v[3] = {P_FE_VEL, P_AE_VEL, P_ME_DLY};
+        const char *vn[3] = {"VCF VEL", "VCA VEL", "DELAY"};
+        for (int e = 0; e < 3; e++) {
+            add<EnvGraph>(proc, panel.side(a[e]), panel.side(a[e] + 1), panel.side(a[e] + 2), panel.side(a[e] + 3), AM)
+                ->setBounds((int)x + 12 + 328 * e, (int)Y2 + 32, 316, 150);
+            for (int i = 0; i < 4; i++)
+                knob(x + 12 + 328.0f * (float)e + 62.0f * (float)i, Y2 + 192, a[e] + i, i == 0 ? "A" : i == 1 ? "D" : i == 2 ? "S" : "R", AM, 28.0f);
+            knob(x + 12 + 328.0f * (float)e + 248.0f, Y2 + 192, v[e], vn[e], AM, 28.0f);
         }
-        tog(x + 12, Y2 + 284, 124, P(P_RST_12), "RST 1+2", CY);
-        tog(x + 144, Y2 + 284, 124, P(P_RST_34), "RST 3+4", CY);
-        tog(x + 276, Y2 + 284, 124, P(P_RST_LFO), "RST LFO", CY);
     }
     {
-        float x = 438;
-        card(x, Y2, 670, H2, "06", "DISTORTION  CHORUS  HALL", PU);
-        tog(x + 12, Y2 + 34, 140, P(P_DIST_ON), "DISTORTION", PU);
-        knob(x + 12, Y2 + 70, P(P_DIST), "DIST", PU);
-        knob(x + 88, Y2 + 70, P(P_DIST_TONE), "TONE", PU);
-        knob(x + 164, Y2 + 70, P(P_DIST_LEVEL), "LEVEL", PU);
-        tog(x + 260, Y2 + 34, 140, P(P_CHO_ON), "CHORUS", PU);
-        tog(x + 260, Y2 + 74, 66, P(P_CHO1), "I", PU);
-        tog(x + 334, Y2 + 74, 66, P(P_CHO2), "II", PU);
-        tog(x + 430, Y2 + 34, 140, P(P_HALL_ON), "HALL", PU);
-        knob(x + 430, Y2 + 70, P(P_HALL_DECAY), "DECAY", PU);
-        knob(x + 506, Y2 + 70, P(P_HALL_TONE), "TONE", PU);
-        knob(x + 582, Y2 + 70, P(P_HALL_MIX), "MIX", PU);
-        knob(x + 12, Y2 + 190, P(P_VOLUME), "VOLUME", PU);
+        float x = 1028;
+        card(x, Y2, 974, H2, "06", "LFO 1  LFO 2  LFO 3", AM);
+        const int rp[3] = {P_L1_RATE, P_L2_RATE, P_L3_RATE}, sp[3] = {P_L1_PHASE, P_L2_FADE, P_L3_CURVE},
+                  yp[3] = {P_LFO_SYNC, P_L2_SYNC, P_L3_SYNC};
+        const char *sn[3] = {"PHASE", "FADE IN", "CURVE"};
+        for (int l = 0; l < 3; l++) {
+            const float lx = x + 12 + 320.0f * (float)l;
+            knob(lx, Y2 + 40, rp[l], l == 0 ? "RATE 1" : l == 1 ? "RATE 2" : "RATE 3", AM);
+            knob(lx + 76, Y2 + 40, sp[l], sn[l], AM);
+            if (l < 2)
+                list(lx + 160, Y2 + 64, 140, l ? P_L2_WAVE : P_L1_WAVE, "", AM);
+            else
+                knob(lx + 152, Y2 + 40, P_L3_SYM, "SYMMETRY", AM);
+            tog(lx, Y2 + 150, 140, yp[l], "SYNC", AM);
+            if (l == 0)
+                tog(lx + 150, Y2 + 150, 140, P_L1_RETRIG, "RETRIG", AM);
+        }
+    }
+
+    /* ---- row 3: the matrix, the effects, the player */
+    const float Y3 = 740, H3 = 218;
+    {
+        float x = 18;
+        card(x, Y3, 780, H3, "07", "MATRIX", PU);
+        for (int i = 0; i < NMAT; i++) {
+            const float cx = x + 12 + 384.0f * (float)(i / 6), cy = Y3 + 34 + 29.0f * (float)(i % 6);
+            list(cx, cy, 156, P_MAT_S + i, "", PU);
+            list(cx + 162, cy, 156, P_MAT_D + i, "", PU);
+            list(cx + 324, cy, 52, P_MAT_A + i, "", PU);
+        }
     }
     {
-        float x = 1118;
-        card(x, Y2, 520, H2, "07", "CLOCK  ARPEGGIATOR  SEQUENCER", AM);
-        knob(x + 12, Y2 + 34, P(P_BPM), "TEMPO", AM);
-        knob(x + 88, Y2 + 34, P(P_GATE), "GATE", AM);
-        knob(x + 164, Y2 + 34, P(P_SWING), "SWING", AM);
-        add<SList>(P(P_DIVIDE), "VALUE", AM)->setBounds((int)x + 250, (int)Y2 + 40, 256, 24);
-        tog(x + 12, Y2 + 140, 120, P(P_ARP_ON), "ARP", AM);
-        add<SList>(P(P_ARP_MODE), "", AM)->setBounds((int)x + 140, (int)Y2 + 140, 200, 24);
-        knob(x + 350, Y2 + 120, P(P_ARP_OCT), "OCTAVES", AM);
-        tog(x + 12, Y2 + 230, 120, P(P_SEQ_PLAY), "SEQ PLAY", AM);
-        tog(x + 140, Y2 + 230, 120, P(P_SPLIT_ON), "LOW SPLIT", AM);
-        knob(x + 268, Y2 + 210, P(P_SPLIT_NOTE), "SPLIT", AM);
+        float x = 808;
+        card(x, Y3, 660, H3, "08", "DIST  MOD  DELAY  REVERB", PU);
+        list(x + 12, Y3 + 36, 140, P_DIST_TYPE, "", PU);
+        knob(x + 160, Y3 + 30, P_DIST_AMT, "DRIVE", PU, 28.0f);
+        knob(x + 236, Y3 + 30, P_DIST_MIX, "MIX", PU, 28.0f);
+        list(x + 330, Y3 + 36, 120, P_MOD_TYPE, "", PU);
+        knob(x + 456, Y3 + 30, P_MOD_RATE, "RATE", PU, 28.0f);
+        knob(x + 520, Y3 + 30, P_MOD_DEPTH, "DEPTH", PU, 28.0f);
+        knob(x + 584, Y3 + 30, P_MOD_MIX, "MIX", PU, 28.0f);
+        knob(x + 12, Y3 + 120, P_DLY_TIME, "TIME", PU, 28.0f);
+        knob(x + 76, Y3 + 120, P_DLY_FB, "REGEN", PU, 28.0f);
+        knob(x + 140, Y3 + 120, P_DLY_MIX, "DELAY", PU, 28.0f);
+        tog(x + 214, Y3 + 146, 80, P_DLY_SYNC, "SYNC", PU);
+        knob(x + 330, Y3 + 120, P_REV_SIZE, "TIME", PU, 28.0f);
+        knob(x + 394, Y3 + 120, P_REV_DAMP, "DAMP", PU, 28.0f);
+        knob(x + 458, Y3 + 120, P_REV_MIX, "REVERB", PU, 28.0f);
+        knob(x + 540, Y3 + 120, P_STEREO, "STEREO", PU, 28.0f);
     }
     {
-        float x = 1648;
-        card(x, Y2, 354, H2, "08", "PLAYER", AM);
-        knob(x + 12, Y2 + 34, P(P_GLIDE), "GLIDE", AM);
-        tog(x + 96, Y2 + 54, 104, P(P_GLIDE_ON), "GLIDE ON", AM);
-        add<SList>(P(P_TRANSPOSE), "OCTAVE", AM)->setBounds((int)x + 210, (int)Y2 + 54, 132, 24);
-        knob(x + 12, Y2 + 130, P(P_VCM), "VCM", AM);
-        knob(x + 88, Y2 + 130, P(P_DRIFT), "DRIFT", AM);
-        knob(x + 164, Y2 + 130, P(P_PB_RANGE), "BEND", AM);
-        add<SList>(P(P_VOICES), "VOICES", AM)->setBounds((int)x + 12, (int)Y2 + 240, 330, 24);
+        float x = 1478;
+        card(x, Y3, 524, H3, "09", "PLAY", AM);
+        knob(x + 12, Y3 + 30, P_MORPH, "MORPH", AM, 28.0f);
+        knob(x + 76, Y3 + 30, P_GLIDE_RATE, "GLIDE", AM, 28.0f);
+        knob(x + 140, Y3 + 30, P_VINTAGE, "DRIFT", AM, 28.0f);
+        knob(x + 204, Y3 + 30, P_VCM, "VCM", AM, 28.0f);
+        knob(x + 268, Y3 + 30, P_PB_RANGE, "BEND", AM, 28.0f);
+        knob(x + 332, Y3 + 30, P_BPM, "TEMPO", AM, 28.0f);
+        knob(x + 396, Y3 + 30, P_SPLIT_POINT, "SPLIT", AM, 28.0f);
+        list(x + 12, Y3 + 120, 120, P_VOICES, "", AM);
+        tog(x + 140, Y3 + 120, 100, P_UNISON, "UNISON", AM);
+        list(x + 248, Y3 + 120, 120, P_UNI_VOICES, "", AM);
+        tog(x + 376, Y3 + 120, 100, P_GLIDE, "GLIDE ON", AM);
+        tog(x + 12, Y3 + 160, 80, P_ARP_ON, "ARP", AM);
+        list(x + 100, Y3 + 160, 110, P_ARP_MODE, "", AM);
+        list(x + 218, Y3 + 160, 90, P_DIVIDE, "", AM);
+        list(x + 316, Y3 + 160, 50, P_ARP_OCT, "", AM);
+        tog(x + 376, Y3 + 160, 100, P_SPLIT_1, "LOW SPLIT", AM);
     }
-    /* ---- SEQ: the step view, in place of the cards */
-    seqGrid = add<SeqGrid>(proc);
-    seqGrid->setBounds(18, 90, W - 36, H - 110);
-    seqGrid->setVisible(false);
 }
 
 void StudioView::setSeq(bool on)
@@ -918,11 +940,11 @@ void StudioView::paint(juce::Graphics &g)
         g.fillPath(sheen);
     }
     if (seqMode)
-        frame(g, juce::Rectangle<float>(18, 96, (float)W - 36, (float)H - 116), "SEQUENCER  32 STEPS", AM);
+        {}
     else
         for (auto &c : cards)
             frame(g, c.r, c.title, c.c);
     dotText(g, "BRUTKASTEN", juce::Rectangle<float>(22, 14, 380, 24), 21.0f, AM, juce::Justification::centredLeft);
-    dotText(g, "PARAPHONIC SYNTH / STUDIO", juce::Rectangle<float>(24, 46, 300, 12), 10.0f, CY, juce::Justification::centredLeft, false);
+    dotText(g, panel.editB ? "MORPHING POLYSYNTH / STUDIO / EDIT B" : "MORPHING POLYSYNTH / STUDIO / EDIT A", juce::Rectangle<float>(24, 46, 300, 12), 10.0f, CY, juce::Justification::centredLeft, false);
     dotText(g, "SWTDR34MZ", juce::Rectangle<float>((float)W - 140, (float)H - 11, 124, 9), 8.0f, CY, juce::Justification::centredRight, false);
 }

@@ -11,7 +11,7 @@
 class StudioView : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int W = 2020, H = 765;      /* (the panel's shape, at its own scale: the editor scales it to fit) */
+    static constexpr int W = 2020, H = 976;      /* (the panel's shape, at its own scale: the editor scales it to fit) */
     StudioView(BrkProcessor &, BrkPanel &);
     ~StudioView() override;
     void paint(juce::Graphics &) override;

@@ -65,7 +65,7 @@ juce_add_plugin(Brk
     BLUETOOTH_PERMISSION_ENABLED TRUE
     BLUETOOTH_PERMISSION_TEXT "BRUTKASTEN uses Bluetooth to connect Bluetooth MIDI keyboards and controllers.")
 
-juce_add_binary_data(BrkBata SOURCES
+juce_add_binary_data(BrkData SOURCES
     fonts/FiraSans-SemiBold.ttf
     fonts/FiraSans-Bold.ttf
     fonts/FiraSans-ExtraBold.ttf
@@ -97,7 +97,7 @@ target_compile_definitions(Brk PUBLIC
     JUCE_DISPLAY_SPLASH_SCREEN=0)
 
 target_link_libraries(Brk PRIVATE
-    BrkBata
+    BrkData
     juce::juce_audio_utils
     PUBLIC
     juce::juce_recommended_config_flags
@@ -123,5 +123,5 @@ if(BRK_SNAPSHOT)
     target_include_directories(BrkShot PRIVATE dsp src swtd-remote)
     target_compile_definitions(BrkShot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
         JucePlugin_Build_Standalone=0)
-    target_link_libraries(BrkShot PRIVATE BrkBata juce::juce_audio_utils juce::juce_recommended_config_flags)
+    target_link_libraries(BrkShot PRIVATE BrkData juce::juce_audio_utils juce::juce_recommended_config_flags)
 endif()

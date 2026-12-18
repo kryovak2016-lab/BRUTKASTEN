@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (BRUTKASTEN) */
 /* The editor: BRUTKASTEN's front panel, drawn at 1960 x 690 and scaled to the window (drag the corner): the
- * OB-6's sections (OSCILLATORS, MIXER, FILTER, ENVELOPES on plates; LFO, X-MOD, the display, CLOCK, ARPEGGIATOR,
- * SEQ, EFFECTS A and B), the keyboard version's TRANSPOSE and LOW SPLIT, VOICES (6 or 12) and HOST SYNC. No keys:
- * played from MIDI. The OLED shows the program, a touched control's value, the PROGRAM and GLOBALS pages. */
+ * PolyBrute 12's sections (MORPH, VCO 1, VCO 2, MIXER, STEINER, LADDER; MORPHEE and the RIBBON, the three envelopes,
+ * the LFOs, the MATRIX, the EFFECTS), the strip under it (ARP, LOW SPLIT, VOICES, the display, the programs). Two skins:
+ * NOIR and the original's champagne. No keys: played from MIDI. */
 #pragma once
 #include "ui/Render.h"
 #include "TipsText.h"
@@ -17,7 +17,7 @@ class StudioView;
 class BrkPanel : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int W = 1720, H = 640;
+    static constexpr int W = 1800, H = 870;
     explicit BrkPanel(BrkProcessor &);
     ~BrkPanel() override;
     void paint(juce::Graphics &) override;
@@ -60,6 +60,13 @@ public:
     void gotoProgram(int index);
 
     int bank = 0;
+    /* the skin (0 NOIR, 1 the original's champagne with walnut: one for all instances, as the window size), the side
+       the knobs edit (MORPH's A or B), the matrix slot the three knobs turn */
+    int skin = 0;
+    bool editB = false;
+    int matSel = 0;
+    int side(int p) const { return editB && p >= 0 && p < f5::NMORPH ? f5::bOf(p) : p; }
+    void setSkin(int s);
     int fxSel = 0;
     int seqPage = 0;                             /* (the sequencer page the pads show: eight steps each) */                               /* EFFECT: the slot the knobs edit (0 A, 1 B), as on the OB-6 */
     int shownParam = -1;
@@ -78,7 +85,6 @@ private:
     void build();
     void paintBackground(juce::Graphics &, float sc);
     void paintBackgroundRaw(juce::Graphics &, float sc);
-    void beechCheekPair(juce::Graphics &, juce::Rectangle<float> all);
     juce::Image sheen;                       /* (the lamp's reflection in the metal, at its density) */
     float sheenDensity = 0.0f;
     static constexpr float BAND_S = 0.0f, BAND_E = 0.0f;   /* (no bands moved: the panel as written) */

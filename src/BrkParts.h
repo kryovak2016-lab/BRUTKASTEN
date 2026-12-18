@@ -50,3 +50,25 @@ void moogKnob(juce::Graphics &, juce::Rectangle<float> cap, float ang, int seed,
 /* the spun top alone (the brushed cone) */
 void spunTop(juce::Graphics &, juce::Point<float> c, float r, int seed);
 }
+
+/* BRUTKASTEN's own parts, after the PolyBrute 12 (Thomann's photos): its tall, slightly tapered matt black knob with the
+ * white line over the top and down the side (the filters' cutoffs in petrol), the printed sunburst round it; its
+ * envelope faders; the skins (0 NOIR: black, 1 the original's champagne with walnut) */
+namespace pbk
+{
+struct Ink {
+    juce::Colour panel, panel2, print, printDim, line;
+};
+Ink ink(int skin);
+/* the body (everything that does not turn): its print (ticks), its shadow, the side, the top, its wear */
+void knobBody(juce::Graphics &, juce::Rectangle<float> cap, int seed, bool petrol, bool big, int skin, bool ticks);
+/* the white line: over the top from near the middle to the edge, down the side where it faces the viewer */
+void knobPointer(juce::Graphics &, juce::Rectangle<float> cap, float ang, bool big);
+/* a fader's slot (in the panel) and its cap at a position (0 bottom .. 1 top) */
+void faderSlot(juce::Graphics &, juce::Rectangle<float> r, int skin);
+void faderCap(juce::Graphics &, juce::Rectangle<float> r, float pos, int seed);
+/* the panel's coat in a skin: the lamp's soft pool up left, a fine grain */
+void coat(juce::Graphics &, juce::Rectangle<float> r, int skin);
+/* the cheeks: walnut (champagne) or black stained ash (NOIR) */
+void cheek(juce::Graphics &, juce::Rectangle<float> r, bool right, int skin);
+} // namespace pbk

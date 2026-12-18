@@ -25,7 +25,7 @@
 
 namespace f5
 {
-constexpr int MAXV = 24, CH = 16, NKEYS = 32;
+constexpr int MAXV = 24, NOSC = MAXV, CH = 16, NKEYS = 32;
 /* the values ramped across a chunk */
 enum {
     SM_G1, SM_G2, SM_GN, SM_RT1, SM_RT2, SM_RTN, SM_SCUT, SM_LCUT, SM_SENV, SM_LENV, SM_SRES, SM_LRES, SM_BRUTE,
@@ -89,6 +89,16 @@ public:
     bool holding() const { return holdOn; }
     void storeChord();                           /* UNISON pressed with keys held: CHORD MEMORY (one key: cleared) */
     const SeqData &seqData() const { return prog.seq; }
+    /* (the panel frame's calls that this synth has no use for: no warm-up, no step grid) */
+    void startWarmUp() {}
+    void stopWarmUp() {}
+    float warmUp() const { return 0.0f; }
+    void seqAccent() {}
+    void seqToggleStep(int) {}
+    void seqSetNote(int, int, int) {}
+    void seqToggleAccentAt(int) {}
+    void seqSetLength(int) {}
+    bool overload() const { return limG < 0.7f; }   /* (the limiter riding hard: the OUTPUT LED) */
 
     /* for the editor */
     int voicesSounding() const;

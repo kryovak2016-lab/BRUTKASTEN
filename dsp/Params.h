@@ -133,6 +133,7 @@ constexpr uint8_t PN_REST = 0, PN_TIE = 1;          /* a step's note slot: 0 res
 struct SeqData {
     uint8_t note[SEQ_STEPS][SEQ_NOTES];
     uint8_t vel[SEQ_STEPS][SEQ_NOTES];
+    uint8_t accent[SEQ_STEPS];
     uint8_t length;
 };
 void seqClear(SeqData &s);
