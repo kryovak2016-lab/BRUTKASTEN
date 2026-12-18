@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.6
 - The matrix has its own MOD MATRIX tab now: a click on it zooms the matrix (the zoom no longer sat on the AMOUNT knob)
 - Matrix pads: fast clicks turn a pad on and off right away, no waiting
 
