@@ -15,6 +15,15 @@
 using namespace f5ui;
 using namespace f5;
 using Panel = BrkPanel;
+namespace L
+{
+/* the matrix (placed): two blocks of six rows side by side, A-F and G-L */
+constexpr float MX0 = 924, MY0 = 728, LABW = 58, PITCH = 21, HALFW = LABW + 8 * PITCH, MGAP = 8, RP = 19;
+inline juce::Point<float> padCentre(int r, int c)
+{
+    return {MX0 + (float)(r / 6) * (HALFW + MGAP) + LABW + PITCH * ((float)c + 0.5f), MY0 + RP * ((float)(r % 6) + 0.5f)};
+}
+} // namespace L
 
 namespace
 {
@@ -781,13 +790,10 @@ private:
 class MatrixGrid : public juce::Component, public Panel::Live
 {
 public:
-    static constexpr float ROWS[12] = {198, 224, 250, 282, 308, 334, 366, 392, 418, 450, 476, 502};
-    static constexpr float COLS[8] = {1758, 1790, 1822, 1854, 1888, 1920, 1952, 1984};
     explicit MatrixGrid(Panel &pn) : panel(pn) {}
-    juce::Point<float> src0;                                  /* (its top left where the photo has it: the pads' places are counted from there) */
     juce::Rectangle<float> padAt(int r, int c) const
     {
-        return juce::Rectangle<float>(26.0f, 19.0f).withCentre(juce::Point<float>(COLS[c], ROWS[r]) - src0);
+        return juce::Rectangle<float>(18.0f, 14.0f).withCentre(L::padCentre(r, c) - getPosition().toFloat());
     }
     int slotOf(int r, int c) const
     {
@@ -1594,21 +1600,24 @@ constexpr Fld FIELDS[] = {
     {2020, 152, 2428, 322, 3, "EFFECTS", 0, 2081},
     {2020, 326, 2115, 524, 1, "MOTION REC", 0, 0}, {2120, 326, 2432, 524, 1, "SEQ / ARP", 0, 0},
 };
-constexpr float LIP = 725;                      /* the walnut lip along the front */
+constexpr float LIP = 858;                      /* the walnut lip along the front */
 constexpr float BAND = 552;                     /* the blue band under the fields (in the photo's places): the ribbon, STUDIO, PHONE */
-/* the photo's top in one row as the original (VOICES to SEQ / ARP), what sits left of the keys on the instrument in a
-   strip in front: the wheels, OCTAVE, MORPHEE, the ribbon, the name, STUDIO and PHONE (a screen's shape, about 3:1).
-   Everything is placed where the photo has it, then moved by its part's offset: 0 the row, 1 the wheels, 2 OCTAVE,
-   3 MORPHEE, 4 the name, 5 the ribbon, 6 STUDIO / PHONE */
-constexpr float DX[7] = {-255, -20, 108, 278, 1460, 248, 660}, DY[7] = {-20, 240, 106, 422, 533, 63, 63};
+/* the layout (Tom's drawing): on top the sound as on the original (POLYPHONY to LFO 3, a little air between its parts), the
+   master knobs in a column on the right; under it EFFECTS, MOTION REC with SEQ / ARP, the display over the matrix, MORPHEE
+   upright in the corner; the ribbon, STUDIO, PHONE along the front. Parts are placed where the photo has them, then
+   moved by their part's offset (0-5 the top row's parts, 6 EFFECTS, 7 MOTION REC, 8 SEQ / ARP, 9 the display); the
+   rest (matrix, master column, MORPHEE, the front) is placed where it goes */
+constexpr float DX[10] = {-255, -235, -215, -195, -175, -155, -1950, -1530, -1525, -628},
+                DY[10] = {-20, -20, -20, -20, -20, -20, 388, 214, 214, 490};
 inline int regionOf(float x, float y)
 {
-    if (y >= 535.0f && x >= 320.0f)
-        return x < 1100.0f ? 5 : 6;
-    if (x < 315.0f)
-        return y < 100.0f ? 4 : y < 290.0f ? 3 : y < 480.0f ? 1 : 2;
-    return 0;
+    if (x >= 2015.0f)
+        return y < 324.0f ? 6 : x < 2117.0f ? 7 : 8;
+    if (x >= 1548.0f)
+        return 9;
+    return x < 437.0f ? 0 : x < 681.0f ? 1 : x < 778.0f ? 2 : x < 1020.0f ? 3 : x < 1283.0f ? 4 : 5;
 }
+constexpr float RIGHT = 1470;                   /* the master column's middle */
 inline juce::Point<float> mapPt(float x, float y) { const int r = regionOf(x, y); return {x + DX[r], y + DY[r]}; }
 inline juce::Rectangle<float> mapRect(juce::Rectangle<float> a) { const int r = regionOf(a.getCentreX(), a.getCentreY()); return a.translated(DX[r], DY[r]); }
 constexpr float KS = 74;                        /* a knob's place: its body and its scale */
@@ -1678,27 +1687,6 @@ void Panel::build()
     auto inert = [this](const char *what) { return [this, what] { message(juce::String(what) + ": NOT IN THIS VERSION"); }; };
     auto off = [] { return false; };
 
-    /* ---- left: MORPHEE (the walnut plate), the wheels, OCTAVE */
-    {
-        auto *m = add<Morphee>(*this);
-        m->setBounds(Rectangle<float>(92, 108, 176, 172).toNearestInt());
-        auto *pw = add<Wheel>(*this, true);
-        place(pw, 130, 375, 42, 160);
-        auto *mw = add<Wheel>(*this, false);
-        place(mw, 215, 375, 42, 160);
-        lab(130, 468, "Pitch", 11.5f, true);
-        lab(215, 468, "Wheel", 11.5f, true);
-        std::vector<juce::Point<float>> oct;
-        const char *on[5] = {"-2", "-1", "0", "+1", "+2"};
-        for (int i = 0; i < 5; i++) {
-            oct.push_back({142.0f + 15.5f * (float)i, 484.0f});
-            lab(142.0f + 15.5f * (float)i, 497, on[i], 8.5f);
-        }
-        leds(oct, [this](int i) { return proc.value(P_OCTAVE) + 2 == i ? 1.0f : 0.0f; }, pb::col::led, false, 13.0f);
-        key(142, 519, [this] { proc.setValue(P_OCTAVE, juce::jmax(-2, proc.value(P_OCTAVE) - 1)); touch(P_OCTAVE); }, off, 34, 14)->text = "<";
-        key(203, 519, [this] { proc.setValue(P_OCTAVE, juce::jmin(2, proc.value(P_OCTAVE) + 1)); touch(P_OCTAVE); }, off, 34, 14)->text = ">";
-        lab(172, 541, "Octave", 11.0f);
-    }
     /* ---- the grey block: POLYPHONY, TIMBRALITY, WHEEL, MORPHEE (each a key, its lamps), GLIDE, MORPH */
     {
         const float ky[4] = {99, 166, 238, 314};
@@ -1892,41 +1880,6 @@ void Panel::build()
             b->text = juce::String(k + 1);
         }
     }
-    /* ---- the matrix: AMOUNT, PRESETS / MODS / SEQUENCER / MORPH, the rows' names, the pads */
-    {
-        auto *a = add<Knob>(*this, [this] { return proc.param(side(P_MAT_A + matSel)); }, [this](juce::RangedAudioParameter *) { touch(side(P_MAT_A + matSel)); }, KnobKind::pot);
-        a->pstyle = 3;
-        place(a, 1622, 230, 84, 84);
-        lab(1622, 282, "Amount", 11.5f);
-        const char *rk[4] = {"Presets", "Mods", "Sequencer", "Morph"};
-        const float ry[4] = {316, 368, 422, 475};
-        for (int i = 0; i < 4; i++) {
-            Btn *b;
-            if (i < 3)
-                b = key(1623, ry[i], [this, i] { gridMode = i; if (i == 2) message("SEQUENCER: NOT IN THIS VERSION"); }, [this, i] { return gridMode == i; }, 32, 32);
-            else
-                b = key(1623, ry[i], [this] { editB = !editB; message(editB ? "MORPH: EDITING B" : "MORPH: EDITING A"); }, [this] { return editB; }, 32, 32);
-            b->roundK = true;
-            lab(1623, ry[i] + 25.0f, rk[i], 10.5f);
-        }
-        auto *gr = add<MatrixGrid>(*this);
-        gr->setBounds(Rectangle<float>(1742, 186, 258, 328).toNearestInt());
-        gr->src0 = {1742.0f, 186.0f};
-    }
-    /* ---- the top right: STEREO, FX, FINE TUNE, PHONES, MASTER VOLUME */
-    knob(2062, 110, P_STEREO, "Stereo");
-    {
-        auto *fx = key(2150, 122, [this] { proc.setValue(P_FX_MODE, proc.value(P_FX_MODE) == FXM_BYPASS ? FXM_INSERT : FXM_BYPASS); touch(P_FX_MODE); }, off);
-        fx->param = P(P_FX_MODE);
-        choiceLeds({{2122.0f, 93.0f}, {2150.0f, 93.0f}, {2178.0f, 93.0f}}, P_FX_MODE)->size = 13.0f;
-        lab(2122, 81, "Insert", 8.5f);
-        lab(2150, 81, "Send", 8.5f);
-        lab(2178, 81, "Bypass", 8.5f);
-        lab(2150, 141, "FX", 10.5f);
-    }
-    globalKnob(2230, 110, "master_fine", "Fine Tune", 0, true, KS, true);
-    knob(2305, 110, P_PGM_VOL, "Phones");
-    globalKnob(2385, 106, "volume", "Master Volume", 4, false, 70, false);
     /* ---- EFFECTS: MODULATION, DELAY, REVERB */
     knob(2065, 207, P_MOD_MIX, "Intensity", 0, false, 66);
     choiceLeds({{2044.0f, 258.0f}, {2066.0f, 258.0f}, {2088.0f, 258.0f}}, P_MOD_TYPE)->size = 13.0f;
@@ -1999,17 +1952,6 @@ void Panel::build()
         knob(2398, 370, P_BPM, "Rate", 1, false, KS, true);
         knob(2398, 455, P_ARP_GATE, "Gate");
     }
-    /* ---- the band under the fields: the RIBBON, STUDIO, PHONE (the ? and Ko-fi beside it) */
-    {
-        auto *r = add<Ribbon>(*this);
-        r->setBounds(Rectangle<float>(372, BAND - 10.0f, 600, 20).toNearestInt());
-        lab(335, BAND, "Ribbon", 10.5f);
-        key(1300, BAND, [this] { if (onStudio) onStudio(); }, off, 40, 15);
-        lab(1300, BAND + 17.0f, "Studio", 9.5f);
-        key(1356, BAND, [this] { proc.remote.showPanel(*this, juce::Rectangle<int>(40, 15).withCentre({2016, 615})); }, [this] { return proc.remote.isEnabled(); }, 40, 15);
-        lab(1356, BAND + 17.0f, "Phone", 9.5f);
-        phoneKey = mapRect(Rectangle<float>(40, 15).withCentre({1356, BAND}));
-    }
     /* the two rows: each part to its place */
     for (auto *c : getChildren()) {
         const auto ctr = c->getBounds().toFloat().getCentre();
@@ -2026,6 +1968,58 @@ void Panel::build()
     }
     for (auto &gl : glyphs)
         gl.r = mapRect(gl.r);
+
+    /* ---- the master column: MASTER VOLUME, FINE TUNE, PHONES, STEREO, FX */
+    globalKnob(RIGHT, 80, "volume", "Master Volume", 4, false, 70, false);
+    globalKnob(RIGHT, 190, "master_fine", "Fine Tune", 0, true, KS, true);
+    knob(RIGHT, 300, P_PGM_VOL, "Phones");
+    knob(RIGHT, 410, P_STEREO, "Stereo");
+    {
+        auto *fx = key(RIGHT, 498, [this] { proc.setValue(P_FX_MODE, proc.value(P_FX_MODE) == FXM_BYPASS ? FXM_INSERT : FXM_BYPASS); touch(P_FX_MODE); }, off);
+        fx->param = P(P_FX_MODE);
+        choiceLeds({{RIGHT - 26.0f, 478.0f}, {RIGHT, 478.0f}, {RIGHT + 26.0f, 478.0f}}, P_FX_MODE)->size = 13.0f;
+        lab(RIGHT - 26.0f, 467, "Insert", 8.5f);
+        lab(RIGHT, 467, "Send", 8.5f);
+        lab(RIGHT + 26.0f, 467, "Bypass", 8.5f);
+        lab(RIGHT, 516, "FX", 10.5f);
+    }
+    /* ---- the matrix: AMOUNT and the four round keys on a row, the pads under them */
+    {
+        auto *a = add<Knob>(*this, [this] { return proc.param(side(P_MAT_A + matSel)); }, [this](juce::RangedAudioParameter *) { touch(side(P_MAT_A + matSel)); }, KnobKind::pot);
+        a->pstyle = 3;
+        place(a, 958, 700, 50, 50);
+        lab(990, 700, "Amount", 10.5f, false, 1);
+        const char *rk[4] = {"Presets", "Mods", "Sequencer", "Morph"};
+        for (int i = 0; i < 4; i++) {
+            const float x = 1090.0f + 80.0f * (float)i;
+            Btn *b;
+            if (i < 3)
+                b = key(x, 693, [this, i] { gridMode = i; if (i == 2) message("SEQUENCER: NOT IN THIS VERSION"); }, [this, i] { return gridMode == i; }, 22, 22);
+            else
+                b = key(x, 693, [this] { editB = !editB; message(editB ? "MORPH: EDITING B" : "MORPH: EDITING A"); }, [this] { return editB; }, 22, 22);
+            b->roundK = true;
+            lab(x, 715, rk[i], 9.5f);
+        }
+        auto *gr = add<MatrixGrid>(*this);
+        gr->setBounds(Rectangle<float>(MX0, MY0, 2.0f * HALFW + MGAP, 6.0f * RP).toNearestInt());
+    }
+    /* ---- MORPHEE, upright in the corner */
+    {
+        auto *m = add<Morphee>(*this);
+        m->setBounds(Rectangle<float>(1412, 548, 116, 290).toNearestInt());
+    }
+    /* ---- the front: the RIBBON, STUDIO, PHONE (the ? and Ko-fi beside it) */
+    {
+        const float y = 812;
+        auto *r = add<Ribbon>(*this);
+        r->setBounds(Rectangle<float>(120, y - 9.0f, 580, 18).toNearestInt());
+        lab(92, y, "Ribbon", 10.5f);
+        key(745, y, [this] { if (onStudio) onStudio(); }, off, 40, 15);
+        lab(745, y + 17.0f, "Studio", 9.5f);
+        key(800, y, [this, y] { proc.remote.showPanel(*this, juce::Rectangle<int>(40, 15).withCentre({800, (int)y})); }, [this] { return proc.remote.isEnabled(); }, 40, 15);
+        lab(800, y + 17.0f, "Phone", 9.5f);
+        phoneKey = Rectangle<float>(40, 15).withCentre({800, y});
+    }
 }
 
 /* ------------------------------------------------------------------------------ painting --- */
@@ -2054,7 +2048,7 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
     const Colour stripes[3] = {pb::col::header, pb::col::orange, pb::col::teal};
     for (auto &f : FIELDS) {
         auto r = mapRect(Rectangle<float>(f.x0, f.y0, f.x1 - f.x0, f.y1 - f.y0));
-        pb::field(g, r, fills[f.fill], f.name, stripes[f.stripe], true, f.tab > 0.0f ? f.tab + DX[0] : -1.0f);   /* (EFFECTS: its tab over MODULATION) */
+        pb::field(g, r, fills[f.fill], f.name, stripes[f.stripe], true, f.tab > 0.0f ? f.tab + DX[6] : -1.0f);   /* (EFFECTS: its tab over MODULATION) */
         printedLines.push_back(r.withHeight(3.0f));
     }
     /* the black parts of the envelopes (VELO, DELAY) */
@@ -2072,53 +2066,43 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         line(Rectangle<float>(686, y, 86, 1.2f), pb::col::header.withAlpha(0.8f));
     line(Rectangle<float>(2120, 158, 1.2f, 164), pb::col::header.withAlpha(0.5f));
     line(Rectangle<float>(2121, 241, 307, 1.2f), pb::col::header.withAlpha(0.5f));
-    Graphics::ScopedSaveState rightPart(g);   /* (from here to the faders: the right end's print, in the photo's places) */
-    g.addTransform(AffineTransform::translation(DX[0], DY[0]));
-    pb::box(g, Rectangle<float>(2033, 167, 64, 13), "Modulation", 9.0f, pb::col::print);
-    pb::box(g, Rectangle<float>(2180, 159, 40, 12), "Delay", 9.0f, pb::col::print);
-    pb::box(g, Rectangle<float>(2177, 244, 46, 12), "Reverb", 9.0f, pb::col::print);
-    /* the display block, the matrix's frame, its rows' names, its right-hand tabs */
     {
+        Graphics::ScopedSaveState ss(g);   /* (the effects' boxed names, in the photo's places) */
+        g.addTransform(AffineTransform::translation(DX[6], DY[6]));
+        pb::box(g, Rectangle<float>(2033, 167, 64, 13), "Modulation", 9.0f, pb::col::print);
+        pb::box(g, Rectangle<float>(2180, 159, 40, 12), "Delay", 9.0f, pb::col::print);
+        pb::box(g, Rectangle<float>(2177, 244, 46, 12), "Reverb", 9.0f, pb::col::print);
+    }
+    {
+        Graphics::ScopedSaveState ss(g);   /* (the display block, in the photo's places) */
+        g.addTransform(AffineTransform::translation(DX[9], DY[9]));
         auto d = Rectangle<float>(1552, 50, 456, 122);
         g.setColour(Colours::black.withAlpha(0.4f));
         g.fillRoundedRectangle(d.translated(1.0f, 2.0f), 5.0f);
         g.setColour(Colour(0xff26282b));
         g.fillRoundedRectangle(d, 5.0f);
-        g.setColour(pb::col::printDim);
-        g.drawLine(1598, 172 - 2, 1652, 172 - 2, 0.0f);
         auto bez = Rectangle<float>(1756, 64, 226, 82);
         g.setColour(Colour(0xff0d0e0f));
         g.fillRoundedRectangle(bez, 3.0f);
     }
-    {
-        auto m = Rectangle<float>(1555, 175, 453, 352);
+    {   /* the matrix's frame and its rows' names */
+        auto m = Rectangle<float>(MX0 - 4.0f, 671, 2.0f * HALFW + MGAP + 8.0f, 177);
         g.setColour(Colour(0xff2a3d51));
         g.fillRect(m);
         g.setColour(pb::col::print.withAlpha(0.75f));
         g.drawRect(m, 1.2f);
-        printedLines.push_back(m.withHeight(1.2f).translated(DX[0], DY[0]));
+        printedLines.push_back(m.withHeight(1.2f));
+        printedLines.push_back(m.withY(m.getBottom() - 1.2f).withHeight(1.2f));
         const char *rows[12] = {"VCF Env", "Mod Env", "Voices", "LFO 1", "LFO 2", "LFO 3", "Key / Seq", "Velocity", "Aftertouch", "Wheel + X", "Ribbon + Y", "Exp 2 + Z"};
         for (int i = 0; i < 12; i++) {
-            const float y = MatrixGrid::ROWS[i];
+            const float y = padCentre(i, 0).y, x0 = MX0 + (float)(i / 6) * (HALFW + MGAP);
             g.setColour(pb::col::print);
-            g.drawEllipse(Rectangle<float>(13, 13).withCentre({1684, y}), 1.0f);
-            g.setFont(font(Face::label, 8.5f).boldened());
-            g.drawText(String::charToString((juce_wchar)('A' + i)), Rectangle<float>(13, 13).withCentre({1684, y}), Justification::centred, false);
-            pb::box(g, Rectangle<float>(1697, y - 7.0f, 42, 14), rows[i], 8.0f, pb::col::print);
-            const char *tabs[3] = {"Sid", "Acc", "Key"};
-            auto t = Rectangle<float>(2000, y - 9.0f, 15, 18);
-            g.setColour(Colour(0xff8f98a1));
-            g.fillRect(t);
-            g.setColour(pb::col::ink);
-            g.setFont(font(Face::label, 7.0f).boldened());
-            g.drawText(tabs[i % 3], t, Justification::centred, false);
-        }
-        for (float y : {266.0f, 350.0f, 434.0f}) {   /* (the small marks between the groups of rows) */
-            g.setColour(pb::col::print.withAlpha(0.6f));
-            g.drawEllipse(Rectangle<float>(7, 7).withCentre({1871, y}), 0.9f);
+            g.drawEllipse(Rectangle<float>(11, 11).withCentre({x0 + 6.0f, y}), 0.9f);
+            g.setFont(font(Face::label, 7.5f).boldened());
+            g.drawText(String::charToString((juce_wchar)('A' + i)), Rectangle<float>(11, 11).withCentre({x0 + 6.0f, y}), Justification::centred, false);
+            pb::box(g, Rectangle<float>(x0 + 14.0f, y - 6.0f, 40, 12), rows[i], 7.0f, pb::col::print);
         }
     }
-    g.addTransform(AffineTransform::translation(-DX[0], -DY[0]));
     /* the faders' slots */
     for (auto *c : getChildren())
         if (auto *f = dynamic_cast<Fader *>(c))
@@ -2152,7 +2136,6 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         }
         printedLabels.push_back({r.reduced(2.0f, l.size * 0.25f), l.t});
     }
-    pb::logo(g, Rectangle<float>(320, 70).withCentre(mapPt(180, 82)));   /* (the name, larger in the strip in front) */
     /* the cheeks and the walnut lip, the maker's tag on it */
     p6p::drawWoodCheek(g, Rectangle<float>(0, 0, 44, (float)H), false, 11);
     p6p::drawWoodCheek(g, Rectangle<float>((float)W - 64.0f, 0, 64, (float)H), true, 23);
@@ -2169,7 +2152,16 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.45f), x, 0.0f, Colours::transparentBlack, x + (left ? 10.0f : -10.0f), 0.0f, false));
         g.fillRect(left ? Rectangle<float>(x, 0.0f, 10.0f, LIP) : Rectangle<float>(x - 10.0f, 0.0f, 10.0f, LIP));
     }
-    drawTag(g, Rectangle<float>(150.0f, 18.0f).withCentre({(float)W - 180.0f, (LIP + (float)H) * 0.5f}), Colour(0xffe9dccb));
+    drawTag(g, Rectangle<float>(150.0f, 18.0f).withCentre({150.0f, (LIP + (float)H) * 0.5f}), Colour(0xffe9dccb));
+    {   /* the name engraved in the walnut at the right, as the original has its maker's */
+        auto f = font(Face::label, 19.0f).boldened();
+        auto r = Rectangle<float>(300, 26).withCentre({(float)W - 64.0f - 170.0f, (LIP + (float)H) * 0.5f + 1.0f});
+        g.setFont(f);
+        g.setColour(Colours::black.withAlpha(0.45f));
+        g.drawText("B R U T K A S T E N", r.translated(0.0f, -0.8f), Justification::centredRight, false);
+        g.setColour(Colour(0xffe2cdb4).withAlpha(0.8f));
+        g.drawText("B R U T K A S T E N", r, Justification::centredRight, false);
+    }
     /* use: dust and wear only between the parts */
     std::vector<Rectangle<float>> keepOut;
     std::vector<Point<float>> played;

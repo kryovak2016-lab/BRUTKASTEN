@@ -185,13 +185,6 @@ void faceted(Graphics &g, Point<float> c, float R, float ang, bool white, int se
     {
         Graphics::ScopedSaveState ss(g);
         g.reduceClipRegion(top);
-        g.setGradientFill(ColourGradient(Colours::white.withAlpha(white ? 0.25f : 0.07f), ct.x - rt * 0.35f, ct.y - rt * 0.45f,
-                                         Colours::white.withAlpha(0.0f), ct.x + rt * 0.3f, ct.y - rt * 0.45f, true));
-        g.fillEllipse(Rectangle<float>(rt * 1.3f, rt * 1.0f).withCentre(ct + Point<float>(-rt * 0.35f, -rt * 0.45f)));
-        /* the thumb's polish, a few specks of dust */
-        const float pa = rnd.nextFloat() * 2.0f * PI;
-        g.setColour(Colours::white.withAlpha(white ? 0.0f : 0.03f + 0.03f * rnd.nextFloat()));
-        g.fillEllipse(Rectangle<float>(rt * 0.7f, rt * 0.45f).withCentre(ct + dirOf(pa) * rt * 0.3f));
         for (int k = 0; k < 4; k++) {
             auto p = ct + dirOf(rnd.nextFloat() * 2.0f * PI) * rt * (0.2f + 0.75f * rnd.nextFloat());
             g.setColour((white ? Colour(0xff6a6d72) : Colour(0xffb8b4aa)).withAlpha(0.18f + 0.2f * rnd.nextFloat()));
@@ -475,7 +468,8 @@ void morphee(Graphics &g, Rectangle<float> r, float x, float y, float z)
     g.fillRoundedRectangle(r, cr);
     g.setColour(Colours::white.withAlpha(0.12f));
     g.drawRoundedRectangle(r.reduced(0.6f), cr, 1.0f);
-    auto in = r.reduced(r.getWidth() * 0.07f, r.getHeight() * 0.08f).withTrimmedBottom(r.getHeight() * 0.07f);
+    const float fw = jmin(r.getWidth(), r.getHeight());
+    auto in = r.reduced(fw * 0.09f).withTrimmedBottom(fw * 0.16f);
     {
         Graphics::ScopedSaveState ss(g);
         Path p;
@@ -493,8 +487,8 @@ void morphee(Graphics &g, Rectangle<float> r, float x, float y, float z)
     g.setColour(Colours::black.withAlpha(0.6f));
     g.drawRoundedRectangle(in, cr * 0.6f, 1.2f);
     g.setColour(Colour(0xfff4f6f8));
-    g.setFont(f5ui::font(Face::label, r.getHeight() * 0.075f).boldened());
-    g.drawText("MORPHEE", Rectangle<float>(r.getWidth(), r.getHeight() * 0.1f).withCentre({r.getCentreX(), r.getBottom() - r.getHeight() * 0.065f}), Justification::centred, false);
+    g.setFont(f5ui::font(Face::label, fw * 0.11f).boldened());
+    g.drawText("MORPHEE", Rectangle<float>(r.getWidth(), fw * 0.16f).withCentre({r.getCentreX(), r.getBottom() - fw * 0.13f}), Justification::centred, false);
 }
 
 void walnut(Graphics &g, Rectangle<float> r, int seed)
