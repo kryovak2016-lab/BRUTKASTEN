@@ -868,12 +868,15 @@ public:
             repaint();
         }
     }
+    /* the pad under p: its whole cell counts (half the spacing to each neighbour), not only the lit square */
     bool cellAt(juce::Point<float> p, int &r, int &c) const
     {
         for (r = 0; r < 12; r++)
-            for (c = 0; c < 8; c++)
-                if (padAt(r, c).expanded(3.0f).contains(p))
+            for (c = 0; c < 8; c++) {
+                const auto m = L::padCentre(r, c) - getPosition().toFloat();
+                if (std::abs(p.x - m.x) <= L::PITCH * 0.5f && std::abs(p.y - m.y) <= L::RP * 0.5f)
                     return true;
+            }
         return false;
     }
     void mouseMove(const juce::MouseEvent &e) override
@@ -888,14 +891,21 @@ public:
     void mouseDown(const juce::MouseEvent &e) override
     {
         int r, c;
-        if (!cellAt(e.position, r, c) || e.getNumberOfClicks() > 1)   /* (a double click: once, not twice) */
+        if (!cellAt(e.position, r, c))
             return;
+        /* (the second click of a double click on a pad the first click just made a route on: not straight out again) */
+        const bool doubled = e.getNumberOfClicks() > 1 && r == lastR && c == lastC;
+        lastR = r;
+        lastC = c;
+        if (doubled && justMade)
+            return;
+        justMade = false;
         downR = r;
         downC = c;
         repaint();
         if (panel.gridMode == 0) {
             const int n = panel.presetBank * 96 + r * 8 + c;
-            if (n < panel.proc.programCount())
+            if (n < panel.proc.programCount() && !doubled)   /* (a double click loads it once) */
                 panel.gotoProgram(n);
             return;
         }
@@ -904,7 +914,9 @@ public:
             return;
         }
         const int i = slotOf(r, c);
-        if (i >= 0 && i == panel.matSel) {   /* a second click: the route out */
+        /* a lit pad: a right click takes the route out at once; a left click picks it (AMOUNT turns it), a
+           left click on the picked one takes it out */
+        if (i >= 0 && (i == panel.matSel || e.mods.isPopupMenu())) {
             panel.proc.setValue(panel.side(P_MAT_S + i), MS_OFF);
             panel.proc.setValue(panel.side(P_MAT_D + i), MD_OFF);
             panel.proc.setValue(panel.side(P_MAT_A + i), 0);
@@ -916,6 +928,8 @@ public:
             panel.touch(panel.side(P_MAT_A + i));
             return;
         }
+        if (e.mods.isPopupMenu())   /* (a right click on a dark pad: nothing) */
+            return;
         for (int k = 0; k < NMAT; k++)
             if (panel.proc.value(panel.side(P_MAT_S + k)) == MS_OFF || panel.proc.value(panel.side(P_MAT_D + k)) == MD_OFF) {
                 panel.proc.setValue(panel.side(P_MAT_S + k), r + 1);
@@ -923,6 +937,7 @@ public:
                 panel.proc.setValue(panel.side(P_MAT_A + k), 0);
                 panel.matSel = k;
                 panel.touch(panel.side(P_MAT_A + k));
+                justMade = true;
                 return;
             }
         panel.message("MATRIX FULL (32 ROUTES)");
@@ -936,7 +951,8 @@ public:
 private:
     Panel &panel;
     uint32_t shown = 0;
-    int downR = -1, downC = -1, hoverR = -1, hoverC = -1;
+    int downR = -1, downC = -1, hoverR = -1, hoverC = -1, lastR = -1, lastC = -1;
+    bool justMade = false;
 };
 } // namespace
 
@@ -2268,6 +2284,8 @@ BrkEditor::BrkEditor(BrkProcessor &p) : AudioProcessorEditor(&p), proc(p), panel
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     studio = std::make_unique<StudioView>(proc, panel);
     addChildComponent(*studio);
+    studioZoom = std::make_unique<szoom::Driver>(*this, *studio, (float)StudioView::W, (float)StudioView::H, f5ui::col::legend, f5ui::col::legend);
+    studioZoom->setSections(studio->zoomSections());
     studio->onPanel = [this] { showView(0); };
     panel.onStudio = [this] { showView(1); };
     if (proc.uiView.load() == 1)
@@ -2297,12 +2315,19 @@ BrkEditor::BrkEditor(BrkProcessor &p) : AudioProcessorEditor(&p), proc(p), panel
     }
 }
 
-BrkEditor::~BrkEditor() { studio.reset(); }
+BrkEditor::~BrkEditor()
+{
+    studioZoom.reset();
+    studio.reset();
+}
 
 void BrkEditor::showView(int v)
 {
     proc.uiView = v;
     const bool st = v == 1;
+    zoom.setPanelSize((float)BrkPanel::W, (float)BrkPanel::H);   /* (a view change ends either zoom) */
+    if (studioZoom != nullptr)
+        studioZoom->setPanelSize((float)StudioView::W, (float)StudioView::H);
     studio->setVisible(st);
     panel.setVisible(!st);
     help.setVisible(!st);
@@ -2322,7 +2347,10 @@ void BrkEditor::resized()
 {
     if (studio != nullptr) {
         studio->setBounds(0, 0, StudioView::W, StudioView::H);
-        studio->setTransform(juce::AffineTransform::scale((float)getWidth() / (float)StudioView::W));
+        if (studioZoom != nullptr)
+            studioZoom->resized();   /* (STUDIO's scale, or its zoomed card's) */
+        else
+            studio->setTransform(juce::AffineTransform::scale((float)getWidth() / (float)StudioView::W));
     }
     if (welcomeCard != nullptr)
         welcomeCard->setBounds(getLocalBounds());
@@ -2417,5 +2445,8 @@ std::vector<szoom::Section> BrkPanel::zoomSections()
             const float cx = f.tab > 0.0f ? f.tab : (f.x0 + f.x1) * 0.5f;
             v.push_back({mapRect({f.x0, f.y0, f.x1 - f.x0, f.y1 - f.y0}), mapRect(juce::Rectangle<float>(cx - 50.0f, f.y0, 100.0f, 14.0f))});
         }
+    /* the matrix (with its display and keys): a click on its rows' names zooms it */
+    const auto mx = juce::Rectangle<float>(MX0 - 4.0f, 653, 2.0f * HALFW + MGAP + 8.0f, 177);
+    v.push_back({mx.withTop(mx.getY() - 150.0f), juce::Rectangle<float>(MX0 + 12.0f, 653 + 4.0f, LABW - 12.0f, 169.0f)});
     return v;
 }

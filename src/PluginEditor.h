@@ -137,6 +137,7 @@ private:
     /* the first start of a new player: the welcome card over everything (Welcome.h) */
     std::unique_ptr<welcome::Card> welcomeCard;
     std::unique_ptr<StudioView> studio;
+    std::unique_ptr<szoom::Driver> studioZoom;   /* (STUDIO's own section zoom; after studio: it goes first) */
 public:
     void showView(int v);                    /* 0: the panel, 1: STUDIO */
     ~BrkEditor() override;
