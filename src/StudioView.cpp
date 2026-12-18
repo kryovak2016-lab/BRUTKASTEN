@@ -239,11 +239,13 @@ public:
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
         auto *p = target();
-        int d = w.deltaY > 0 ? 1 : w.deltaY < 0 ? -1 : 0;
+        int d = gest::wheelSteps(wheelAcc, w);
         if (!p || !d) return;
-        Edit ed(p);
+        wheelG.touch(p);   /* (the whole turn one gesture) */
         setI(p, ival(p) + d * (hi(p) - lo(p) > 200 ? 4 : 1));
     }
+    gest::Gestures wheelG;
+    float wheelAcc = 0.0f;
     std::function<juce::RangedAudioParameter *()> target;
     juce::String name;
 
@@ -295,11 +297,13 @@ public:
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
         auto *p = target();
-        int d = w.deltaY > 0 ? -1 : w.deltaY < 0 ? 1 : 0;
+        int d = -gest::wheelSteps(wheelAcc, w);
         if (!p || !d) return;
-        Edit ed(p);
+        wheelG.touch(p);
         setI(p, ival(p) + d);
     }
+    gest::Gestures wheelG;
+    float wheelAcc = 0.0f;
     std::function<juce::RangedAudioParameter *()> target;
     juce::String name;
 

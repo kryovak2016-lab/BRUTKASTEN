@@ -1,6 +1,10 @@
 # Changes
 
 ## Unreleased
+- Automation: a drag, a wheel turn, the Morphee, the ribbon and the display each reach the host as one touch, not dozens (touch automation keeps the new values)
+- Sync 2 > 1 no longer leaves the host thinking the knob is still held
+- Trackpad and Magic Mouse turn knobs at a normal speed
+- A double click on a matrix pad no longer adds and removes the route at once; TAP ignores a bounced second tap
 
 ## 1.1
 - Fixed: on a Mac it crashed a few seconds after the mouse went over the panel (the tooltips)
