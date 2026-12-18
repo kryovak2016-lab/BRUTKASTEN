@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- SAW > TRI turned the right way round, as on the original: left the saw, right the triangle (both oscillators). Your saved projects and programs keep their sound
 
 ## 1.2
 - Automation: a drag, a wheel turn, the Morphee, the ribbon and the display each reach the host as one touch, not dozens (touch automation keeps the new values)

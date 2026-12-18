@@ -50,7 +50,7 @@ static const ParamDef A_SIDE[P_B0] = {
     /* VCO 1 */
     {"v1_tune", "VCO 1 Tune", -24, 24, 0, K_SEMIS, nullptr},
     S("v1_fine", "VCO 1 Fine", -50, 50, 0),
-    N("v1_trisaw", "VCO 1 Tri > Saw", 0, 127, 127),
+    N("v1_trisaw", "VCO 1 Saw > Tri", 0, 127, 0),
     N("v1_square", "VCO 1 Square", 0, 127, 0),
     N("v1_pw", "VCO 1 Pulse Width", 0, 127, 64),
     N("v1_metal", "VCO 1 Metalizer", 0, 127, 0),
@@ -58,7 +58,7 @@ static const ParamDef A_SIDE[P_B0] = {
     /* VCO 2 */
     {"v2_tune", "VCO 2 Tune", -24, 24, 0, K_SEMIS, nullptr},
     S("v2_fine", "VCO 2 Fine", -50, 50, 0),
-    N("v2_trisaw", "VCO 2 Tri > Saw", 0, 127, 127),
+    N("v2_trisaw", "VCO 2 Saw > Tri", 0, 127, 0),
     N("v2_square", "VCO 2 Square", 0, 127, 0),
     N("v2_pw", "VCO 2 Pulse Width", 0, 127, 64),
     N("v2_sub", "VCO 2 Sub", 0, 127, 0),

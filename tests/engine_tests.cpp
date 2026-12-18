@@ -59,6 +59,30 @@ int main()
         std::snprintf(t, sizeof t, "%s: sounds, finite, under -3 dBFS", FACTORY[i].name);
         check(r.finite && r.peak > 0.02f && r.peak <= LIM, t);
     }
+    {   /* SAW > TRI as on the original: left a saw (a strong 2nd harmonic), right a triangle (no even harmonics) */
+        auto h2 = [](int shape) {
+            Program p = FACTORY[0];
+            p.p[P_V1_TRISAW] = p.p[P_B0 + P_V1_TRISAW] = (int16_t)shape;
+            p.p[P_V1_SQUARE] = p.p[P_B0 + P_V1_SQUARE] = 0;
+            p.p[P_MX_V2] = p.p[P_B0 + P_MX_V2] = 0;
+            p.p[P_S_CUT] = p.p[P_B0 + P_S_CUT] = (int16_t)PARAMS[P_S_CUT].hi;
+            p.p[P_L_CUT] = p.p[P_B0 + P_L_CUT] = (int16_t)PARAMS[P_L_CUT].hi;
+            Run r = play(p, {45}, 1.5f, 1.5f);
+            auto mag = [&](double f) {   /* Goertzel, the strongest bin within 2 % (the VCOs drift a little) */
+                double best = 0;
+                for (double ff = f * 0.98; ff <= f * 1.02; ff += f * 0.002) {
+                    double w = 2 * M_PI * ff / 48000.0, c = 2 * std::cos(w), s1 = 0, s2 = 0;
+                    for (int i = 24000; i < 72000; i++) { double s0 = r.L[i] + c * s1 - s2; s2 = s1; s1 = s0; }
+                    best = std::max(best, std::sqrt(s1 * s1 + s2 * s2 - c * s1 * s2));
+                }
+                return best;
+            };
+            return mag(220.0) / std::max(1e-9, mag(110.0));
+        };
+        const double saw = h2(0), tri = h2(127);
+        std::printf("      saw H2/H1 %.3f, triangle H2/H1 %.3f\n", saw, tri);
+        check(saw > 0.3 && tri < 0.08, "SAW > TRI: left the saw, right the triangle");
+    }
     {   /* the release: VCA RELEASE at its top, a second after the key it still sounds */
         Program p = FACTORY[0];
         p.p[P_AE_REL] = 127;

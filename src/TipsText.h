@@ -5,7 +5,7 @@
 static const swtd::TipText kTips[] = {
     { "MORPH", u8"Blends the A side into the B side. The matrix can move it too." },
     { "TUNE", u8"The oscillator's pitch in semitones." },
-    { "TRI > SAW", u8"From the triangle to the sawtooth." },
+    { "SAW > TRI", u8"From the sawtooth (left) to the triangle (right)." },
     { "SQUARE", u8"The square laid over it." },
     { "PULSE WIDTH", u8"The square's width." },
     { "METALIZER", u8"Folds the triangle back on itself: metallic overtones." },

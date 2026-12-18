@@ -1784,7 +1784,7 @@ void Panel::build()
     knob(477, 383, P_FM, "FM 2 > 1");
     knob(555, 383, P_V2_TRISAW, "");
     knob(633, 383, P_V2_SQUARE, "");
-    for (float y : {236.0f, 419.0f}) {   /* the wave marks under TRI > SAW and SQUARE */
+    for (float y : {236.0f, 419.0f}) {   /* the wave marks under SAW > TRI and SQUARE */
         const float d = y < 300.0f ? 0.0f : -4.0f;
         glyphs.push_back({Rectangle<float>(9, 7).withCentre({546 + d, y}), 0});
         glyphs.push_back({Rectangle<float>(9, 7).withCentre({574 + d, y}), 1});

@@ -3,7 +3,7 @@
 /* BRUTKASTEN's engine: an Arturia PolyBrute 12 (manual 3.1), twelve voices or twenty-four, on OBERBUERGERMEISTER's
  * frame (band-limited oscillators, voice handling, arpeggiator, clock, the output stage).
  *
- *   VCOs       two, each TRI > SAW and SQUARE mixed, PULSE WIDTH; VCO 1's METALIZER folds its triangle, SYNC to VCO 2;
+ *   VCOs       two, each SAW > TRI and SQUARE mixed, PULSE WIDTH; VCO 1's METALIZER folds its triangle, SYNC to VCO 2;
  *              VCO 2's SUB an octave down, FM 2 > 1 (exponential, at the filters' rate); noise with COLOR
  *   mixer      each source's level, sent to the STEINER, the LADDER or both; FILTER FM (VCO 2 > Steiner, noise > Ladder)
  *   filters    the STEINER-PARKER (2-pole, LP > HP > BP, its diodes; BRUTE FACTOR: the output fed back into the input,

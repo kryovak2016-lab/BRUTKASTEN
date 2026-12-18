@@ -211,10 +211,18 @@ void BrkProcessor::setCompare(bool on)
 
 juce::File BrkProcessor::programFolder() { return swtd::folder::of("BRUTKASTEN").getChildFile("Programs"); }
 
+/* the SAW > TRI knobs turned round in 1.3 (left saw, right triangle, as on the original): programs and projects
+ * from before keep their sound - their value is mirrored once when read */
+static bool isShape(int i)
+{
+    const int a = aOf(i);
+    return a == P_V1_TRISAW || a == P_V2_TRISAW;
+}
+
 void BrkProcessor::programToXml(const Program &p, juce::XmlElement &x)
 {
     x.setAttribute("name", juce::String(p.name));
-    x.setAttribute("version", 1);
+    x.setAttribute("version", 2);
     for (int i = 0; i < NPARAM; i++)
         x.setAttribute(PARAMS[i].id, (int)p.p[i]);
     juce::MemoryBlock mb(&p.seq, sizeof p.seq);
@@ -225,8 +233,13 @@ bool BrkProcessor::programFromXml(const juce::XmlElement &x, Program &p)
 {
     programInit(p);
     std::snprintf(p.name, NAME_LEN, "%s", x.getStringAttribute("name", "Program").substring(0, NAME_LEN - 1).toRawUTF8());
-    for (int i = 0; i < NPARAM; i++)
-        p.p[i] = (int16_t)juce::jlimit(PARAMS[i].lo, PARAMS[i].hi, x.getIntAttribute(PARAMS[i].id, PARAMS[i].def));
+    const bool oldShape = x.getIntAttribute("version", 1) < 2;
+    for (int i = 0; i < NPARAM; i++) {
+        int v = x.getIntAttribute(PARAMS[i].id, PARAMS[i].def);
+        if (oldShape && isShape(i) && x.hasAttribute(PARAMS[i].id))
+            v = 127 - v;
+        p.p[i] = (int16_t)juce::jlimit(PARAMS[i].lo, PARAMS[i].hi, v);
+    }
     for (int i = 0; i < NMORPH; i++)   /* (a program without a B side: B is its A) */
         if (!x.hasAttribute(PARAMS[P_B0 + i].id))
             p.p[P_B0 + i] = p.p[i];
@@ -553,6 +566,7 @@ void BrkProcessor::getStateInformation(juce::MemoryBlock &destData)
     state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
     state.setProperty("uiView", uiView.load(), nullptr);
     state.setProperty("mpe", mpeOn.load(), nullptr);
+    state.setProperty("shapeDir", 2, nullptr);   /* (SAW > TRI the right way round) */
     midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     auto *pg = xml->createNewChildElement("BRKPROGRAM");
@@ -572,6 +586,13 @@ void BrkProcessor::setStateInformation(const void *data, int sizeInBytes)
         xml->removeChildElement(pg, true);
     }
     auto state = juce::ValueTree::fromXml(*xml);
+    if ((int)state.getProperty("shapeDir", 1) < 2)   /* (a project from before 1.3: SAW > TRI mirrored, the same sound) */
+        for (int i = 0; i < NPARAM; i++)
+            if (isShape(i)) {
+                auto c = state.getChildWithProperty("id", juce::String(PARAMS[i].id));
+                if (c.isValid() && c.hasProperty("value"))
+                    c.setProperty("value", 127.0 - (double)c.getProperty("value"), nullptr);
+            }
     program = juce::jlimit(0, juce::jmax(0, programCount() - 1), (int)state.getProperty("program", 0));
     if (state.hasProperty("programName")) {   /* (a preset added or removed keeps the right one) */
         const auto want = state.getProperty("programName").toString();

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz */
 /* BRUTKASTEN's parameters, laid out as the panel of an Arturia PolyBrute 12 (its manual 3.1, the CC chart 13.1):
- *   VCO 1      TUNE, TRI > SAW, SQUARE, PULSE WIDTH, METALIZER (a folder on the triangle), SYNC (to VCO 2)
- *   VCO 2      TUNE, TRI > SAW, SQUARE, PULSE WIDTH, SUB (an octave down), FM 2 > 1
+ *   VCO 1      TUNE, SAW > TRI, SQUARE, PULSE WIDTH, METALIZER (a folder on the triangle), SYNC (to VCO 2)
+ *   VCO 2      TUNE, SAW > TRI, SQUARE, PULSE WIDTH, SUB (an octave down), FM 2 > 1
  *   NOISE      COLOR (red .. white .. blue)
  *   MIXER      each source's LEVEL and where it goes (STEINER .. both .. LADDER); FILTER FM (VCO 2 > STEINER, NOISE > LADDER)
  *   STEINER    CUTOFF, RESONANCE, BRUTE FACTOR (the output fed back, growling), MODE (LP > HP > BP), ENV AMOUNT
