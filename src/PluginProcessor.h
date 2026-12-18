@@ -63,7 +63,7 @@ public:
     std::atomic<bool> overloadNow{false};
     std::atomic<int> seqStepNow{-1}, recStepNow{0}, seqTransNow{0};
     std::atomic<bool> recording{false}, beatLed{false}, holdNow{false};
-    std::atomic<float> bpmNow{120.0f}, lfoNow[3] = {}, meter{0.0f};
+    std::atomic<float> bpmNow{120.0f}, lfoNow[1] = {}, meter{0.0f};
     std::atomic<int> keysHeld{0};
     /* the output's scope for the OLED: the last SCOPE_N samples, from a rising zero crossing (a steady picture) */
     static constexpr int SCOPE_N = 512;

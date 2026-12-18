@@ -10,8 +10,8 @@ jobs:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
       - run: |
-          cmake -B bs -DBRK_STRESS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
-          cmake --build bs --config RelWithDebInfo --target BrkStress -j 4 2>&1 | grep -E "error|warning: unused" | head -20 || true
+          cmake -B bs -DBRK_STRESS=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build bs --config Release --target BrkStress -j 4 2>&1 | grep -E "error|warning: unused" | head -20 || true
           f=$(find bs -name BrkStress -type f -perm +111 | head -1); echo "bin $f"
           echo "== painted offscreen, Retina"; SCALE=2 "$f" 20 2>&1 | grep -v "SwtdRemote" | tail -40 || true
           echo "== real window"; REALWIN=1 "$f" 30 2>&1 | grep -v "SwtdRemote" | tail -60 || true
