@@ -16,6 +16,37 @@ int main(int argc, char **argv)
     });
     const int secs = argc > 1 ? std::atoi(argv[1]) : 10;
     BrkProcessor proc;
+    {   /* a held note while the programs are stepped through fast (1 > 2 > 3 > 4 ...): afterwards it still sounds */
+        proc.setPlayConfigDetails(0, 2, 48000.0, 256);
+        proc.prepareToPlay(48000.0, 256);
+        juce::AudioBuffer<float> buf(2, 256);
+        auto block = [&](juce::MidiBuffer m) { buf.clear(); proc.processBlock(buf, m); return buf.getMagnitude(0, 256); };
+        juce::MidiBuffer on; on.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)110), 0);
+        block(on);
+        const int np = juce::jmax(1, proc.getNumPrograms());
+        float worst = 1.0f;
+        for (int round = 0; round < 12; round++) {
+            for (int p = 0; p < juce::jmin(np, 4); p++) {
+                proc.setCurrentProgram(p);
+                juce::MidiBuffer hit;   /* (notes smashed meanwhile: a chord on, the last one off) */
+                for (int k : {48, 55, 63, 67}) hit.addEvent(juce::MidiMessage::noteOn(1, k + round % 3, (juce::uint8)120), 3);
+                block(hit);
+                juce::MidiBuffer let; for (int k : {48, 55, 63, 67}) let.addEvent(juce::MidiMessage::noteOff(1, k + round % 3), 0);
+                block({});
+                block(let);
+                block({});
+            }
+            float pk = 0; for (int b = 0; b < 40; b++) pk = juce::jmax(pk, block({}));
+            worst = juce::jmin(worst, pk);
+        }
+        juce::MidiBuffer off; off.addEvent(juce::MidiMessage::noteOff(1, 60), 0); block(off);
+        for (int b = 0; b < 400; b++) block({});
+        juce::MidiBuffer on2; on2.addEvent(juce::MidiMessage::noteOn(1, 64, (juce::uint8)110), 0);
+        float fresh = block(on2); for (int b = 0; b < 40; b++) fresh = juce::jmax(fresh, block({}));
+        std::printf("preset stepping: held note quietest %.4f, new note after %.4f\n", worst, fresh);
+        if (worst < 0.003f || fresh < 0.003f) { std::puts("PRESET MUTE FAIL"); return 2; }
+        juce::MidiBuffer off2; off2.addEvent(juce::MidiMessage::noteOff(1, 64), 0); block(off2);
+    }
     {   /* gestures: a move of 40 changes is one gesture; it closes by itself 300 ms after the last change */
         struct Count : juce::AudioProcessorListener {
             int begins = 0, ends = 0;

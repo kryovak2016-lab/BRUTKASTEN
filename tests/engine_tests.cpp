@@ -83,6 +83,27 @@ int main()
         std::printf("      saw H2/H1 %.3f, triangle H2/H1 %.3f\n", saw, tri);
         check(saw > 0.3 && tri < 0.08, "SAW > TRI: left the saw, right the triangle");
     }
+    {   /* programs stepped fast while chords are hit: no broken number (it muted the engine for good), a new note sounds */
+        Engine e;
+        e.prepare(48000.0f);
+        e.setProgram(FACTORY[0]);
+        std::vector<float> L(256), R(256);
+        auto blk = [&] { e.render(L.data(), R.data(), 256); float m = 0; for (float v : L) m = std::max(m, std::fabs(v)); return m; };
+        for (int round = 0; round < 12; round++)
+            for (int p = 0; p < NFACTORY; p++) {
+                e.setProgram(FACTORY[p % 2 ? 1 : 0]);
+                for (int k : {48, 55, 63, 67}) e.noteOn(k + round % 3, 0.94f);
+                blk(); blk();
+                for (int k : {48, 55, 63, 67}) e.noteOff(k + round % 3);
+                blk();
+            }
+        for (int b = 0; b < 400; b++) blk();
+        e.setProgram(FACTORY[0]);
+        e.noteOn(64, 0.86f);
+        float f = 0;
+        for (int b = 0; b < 40; b++) f = std::max(f, blk());
+        check(f > 0.01f, "programs stepped fast with chords: a new note still sounds");
+    }
     {   /* the release: VCA RELEASE at its top, a second after the key it still sounds */
         Program p = FACTORY[0];
         p.p[P_AE_REL] = 127;
