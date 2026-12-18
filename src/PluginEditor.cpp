@@ -1594,13 +1594,21 @@ constexpr Fld FIELDS[] = {
     {2020, 152, 2428, 322, 3, "EFFECTS", 0, 2081},
     {2020, 326, 2115, 524, 1, "MOTION REC", 0, 0}, {2120, 326, 2432, 524, 1, "SEQ / ARP", 0, 0},
 };
-constexpr float LIP = 1075;                     /* the walnut lip along the front */
+constexpr float LIP = 725;                      /* the walnut lip along the front */
 constexpr float BAND = 552;                     /* the blue band under the fields (in the photo's places): the ribbon, STUDIO, PHONE */
-/* the photo's long top on two rows (a screen's shape): 0 the sound (POLYPHONY to LFO 3) on top, 1 the left end (the name,
-   MORPHEE, the wheels) and 2 the right end (display, matrix, effects, SEQ / ARP) under it, 3 the band (ribbon, STUDIO,
-   PHONE) at the front. Everything is placed where the photo has it, then moved by its part's offset */
-constexpr float DX[4] = {-255, 45, -1150, -220}, DY[4] = {-20, 490, 490, 500};
-inline int regionOf(float x, float y) { return y >= 535.0f && x >= 320.0f ? 3 : x < 315.0f ? 1 : x >= 1548.0f ? 2 : 0; }
+/* the photo's top in one row as the original (VOICES to SEQ / ARP), what sits left of the keys on the instrument in a
+   strip in front: the wheels, OCTAVE, MORPHEE, the ribbon, the name, STUDIO and PHONE (a screen's shape, about 3:1).
+   Everything is placed where the photo has it, then moved by its part's offset: 0 the row, 1 the wheels, 2 OCTAVE,
+   3 MORPHEE, 4 the name, 5 the ribbon, 6 STUDIO / PHONE */
+constexpr float DX[7] = {-255, -20, 108, 278, 1460, 248, 660}, DY[7] = {-20, 240, 106, 422, 533, 63, 63};
+inline int regionOf(float x, float y)
+{
+    if (y >= 535.0f && x >= 320.0f)
+        return x < 1100.0f ? 5 : 6;
+    if (x < 315.0f)
+        return y < 100.0f ? 4 : y < 290.0f ? 3 : y < 480.0f ? 1 : 2;
+    return 0;
+}
 inline juce::Point<float> mapPt(float x, float y) { const int r = regionOf(x, y); return {x + DX[r], y + DY[r]}; }
 inline juce::Rectangle<float> mapRect(juce::Rectangle<float> a) { const int r = regionOf(a.getCentreX(), a.getCentreY()); return a.translated(DX[r], DY[r]); }
 constexpr float KS = 74;                        /* a knob's place: its body and its scale */
@@ -1998,7 +2006,7 @@ void Panel::build()
         lab(335, BAND, "Ribbon", 10.5f);
         key(1300, BAND, [this] { if (onStudio) onStudio(); }, off, 40, 15);
         lab(1300, BAND + 17.0f, "Studio", 9.5f);
-        key(1356, BAND, [this] { proc.remote.showPanel(*this, juce::Rectangle<int>(40, 15).withCentre({1136, 1052})); }, [this] { return proc.remote.isEnabled(); }, 40, 15);
+        key(1356, BAND, [this] { proc.remote.showPanel(*this, juce::Rectangle<int>(40, 15).withCentre({2016, 615})); }, [this] { return proc.remote.isEnabled(); }, 40, 15);
         lab(1356, BAND + 17.0f, "Phone", 9.5f);
         phoneKey = mapRect(Rectangle<float>(40, 15).withCentre({1356, BAND}));
     }
@@ -2046,7 +2054,7 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
     const Colour stripes[3] = {pb::col::header, pb::col::orange, pb::col::teal};
     for (auto &f : FIELDS) {
         auto r = mapRect(Rectangle<float>(f.x0, f.y0, f.x1 - f.x0, f.y1 - f.y0));
-        pb::field(g, r, fills[f.fill], f.name, stripes[f.stripe], true, f.tab > 0.0f ? f.tab + DX[2] : -1.0f);   /* (EFFECTS: its tab over MODULATION) */
+        pb::field(g, r, fills[f.fill], f.name, stripes[f.stripe], true, f.tab > 0.0f ? f.tab + DX[0] : -1.0f);   /* (EFFECTS: its tab over MODULATION) */
         printedLines.push_back(r.withHeight(3.0f));
     }
     /* the black parts of the envelopes (VELO, DELAY) */
@@ -2065,7 +2073,7 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
     line(Rectangle<float>(2120, 158, 1.2f, 164), pb::col::header.withAlpha(0.5f));
     line(Rectangle<float>(2121, 241, 307, 1.2f), pb::col::header.withAlpha(0.5f));
     Graphics::ScopedSaveState rightPart(g);   /* (from here to the faders: the right end's print, in the photo's places) */
-    g.addTransform(AffineTransform::translation(DX[2], DY[2]));
+    g.addTransform(AffineTransform::translation(DX[0], DY[0]));
     pb::box(g, Rectangle<float>(2033, 167, 64, 13), "Modulation", 9.0f, pb::col::print);
     pb::box(g, Rectangle<float>(2180, 159, 40, 12), "Delay", 9.0f, pb::col::print);
     pb::box(g, Rectangle<float>(2177, 244, 46, 12), "Reverb", 9.0f, pb::col::print);
@@ -2088,7 +2096,7 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         g.fillRect(m);
         g.setColour(pb::col::print.withAlpha(0.75f));
         g.drawRect(m, 1.2f);
-        printedLines.push_back(m.withHeight(1.2f).translated(DX[2], DY[2]));
+        printedLines.push_back(m.withHeight(1.2f).translated(DX[0], DY[0]));
         const char *rows[12] = {"VCF Env", "Mod Env", "Voices", "LFO 1", "LFO 2", "LFO 3", "Key / Seq", "Velocity", "Aftertouch", "Wheel + X", "Ribbon + Y", "Exp 2 + Z"};
         for (int i = 0; i < 12; i++) {
             const float y = MatrixGrid::ROWS[i];
@@ -2110,7 +2118,7 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
             g.drawEllipse(Rectangle<float>(7, 7).withCentre({1871, y}), 0.9f);
         }
     }
-    g.addTransform(AffineTransform::translation(-DX[2], -DY[2]));
+    g.addTransform(AffineTransform::translation(-DX[0], -DY[0]));
     /* the faders' slots */
     for (auto *c : getChildren())
         if (auto *f = dynamic_cast<Fader *>(c))
@@ -2144,7 +2152,7 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         }
         printedLabels.push_back({r.reduced(2.0f, l.size * 0.25f), l.t});
     }
-    pb::logo(g, mapRect(Rectangle<float>(180, 40).withCentre({180, 82})));
+    pb::logo(g, Rectangle<float>(320, 70).withCentre(mapPt(180, 82)));   /* (the name, larger in the strip in front) */
     /* the cheeks and the walnut lip, the maker's tag on it */
     p6p::drawWoodCheek(g, Rectangle<float>(0, 0, 44, (float)H), false, 11);
     p6p::drawWoodCheek(g, Rectangle<float>((float)W - 64.0f, 0, 64, (float)H), true, 23);
