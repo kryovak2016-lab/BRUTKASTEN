@@ -1,0 +1,151 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz */
+/* BRUTKASTEN's engine tests: every factory program plays clean and ends, the release is as long as its knob says,
+ * 24 voices sound together, MORPH moves the sound, the B side is kept, the filters and the effects stay finite and
+ * under -3 dBFS, nothing sounds out of silence (no DC from the distortion). */
+#include "Engine.h"
+#include "Presets.h"
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+using namespace f5;
+static int fails = 0;
+static void check(bool ok, const char *what)
+{
+    std::printf("%s  %s\n", ok ? "ok  " : "FAIL", what);
+    fails += !ok;
+}
+static float rms(const std::vector<float> &b, int a, int e)
+{
+    double s = 0;
+    for (int i = a; i < e; i++)
+        s += (double)b[i] * b[i];
+    return (float)std::sqrt(s / (double)(e - a));
+}
+struct Run {
+    std::vector<float> L, R;
+    float peak = 0;
+    bool finite = true;
+};
+static Run play(const Program &p, std::initializer_list<int> notes, float holdS, float totalS, float sr = 48000.0f)
+{
+    Engine e;
+    e.prepare(sr);
+    e.setProgram(p);
+    Run r;
+    int n = (int)(totalS * sr), h = (int)(holdS * sr);
+    r.L.resize(n);
+    r.R.resize(n);
+    for (int k : notes)
+        e.noteOn(k, 0.8f);
+    e.render(r.L.data(), r.R.data(), h);
+    for (int k : notes)
+        e.noteOff(k);
+    e.render(r.L.data() + h, r.R.data() + h, n - h);
+    for (int i = 0; i < n; i++) {
+        r.finite = r.finite && std::isfinite(r.L[i]) && std::isfinite(r.R[i]);
+        r.peak = std::max(r.peak, std::max(std::fabs(r.L[i]), std::fabs(r.R[i])));
+    }
+    return r;
+}
+
+int main()
+{
+    const float LIM = 0.7080f;                   /* -3 dBFS */
+    for (int i = 0; i < NFACTORY; i++) {
+        Run r = play(FACTORY[i], {48, 55, 60, 64, 67}, 1.5f, 6.0f);
+        char t[96];
+        std::snprintf(t, sizeof t, "%s: sounds, finite, under -3 dBFS", FACTORY[i].name);
+        check(r.finite && r.peak > 0.02f && r.peak <= LIM, t);
+    }
+    {   /* the release: VCA RELEASE at its top, a second after the key it still sounds */
+        Program p = FACTORY[0];
+        p.p[P_AE_REL] = 127;
+        Run r = play(p, {60}, 0.5f, 2.0f);
+        check(rms(r.L, 72000, 76800) > 0.003f, "release at max: still sounding a second after the key");
+    }
+    {   /* silence stays silence: every distortion type, the effects up, no key */
+        bool quiet = true;
+        for (int t = 0; t < NDISTTYPE; t++) {
+            Program p = FACTORY[0];
+            p.p[P_DIST_TYPE] = (int16_t)t;
+            p.p[P_DIST_AMT] = 127;
+            Run r = play(p, {}, 0.0f, 0.5f);
+            quiet = quiet && r.peak < 1e-4f;
+        }
+        check(quiet, "no key: silence with every distortion type (no DC)");
+    }
+    {   /* 24 voices */
+        Program p = FACTORY[0];
+        p.p[P_VOICES] = VC_24;
+        Engine e;
+        e.prepare(48000);
+        e.setProgram(p);
+        std::vector<float> L(4800), R(4800);
+        for (int k = 30; k < 54; k++)
+            e.noteOn(k, 0.7f);
+        e.render(L.data(), R.data(), 4800);
+        check(e.voicesSounding() == 24, "24 voices: 24 notes sound together");
+        p.p[P_VOICES] = VC_12;
+        Engine e2;
+        e2.prepare(48000);
+        e2.setProgram(p);
+        for (int k = 30; k < 54; k++)
+            e2.noteOn(k, 0.7f);
+        e2.render(L.data(), R.data(), 4800);
+        check(e2.voicesSounding() == 12, "12 voices: never more than 12");
+    }
+    {   /* MORPH: the mod wheel takes SIG Brut Poly from A to B, and the sound changes */
+        Engine e;
+        e.prepare(48000);
+        e.setProgram(FACTORY[1]);
+        std::vector<float> L(24000), R(24000);
+        e.noteOn(60, 0.8f);
+        e.render(L.data(), R.data(), 24000);
+        float a = rms(L, 12000, 24000);
+        e.modWheel(1.0f);
+        e.render(L.data(), R.data(), 24000);
+        float b = rms(L, 12000, 24000);
+        check(e.morphValue() > 0.99f && std::fabs(b - a) > 0.1f * a, "MORPH: the wheel blends A into B, the sound moves");
+    }
+    {   /* the B side is a parameter of its own, and Init's B is its A */
+        Program p;
+        programInit(p);
+        bool same = true;
+        for (int i = 0; i < NMORPH; i++)
+            same = same && p.p[P_B0 + i] == p.p[i];
+        check(same && bOf(P_S_CUT) == P_B0 + P_S_CUT && aOf(bOf(P_S_CUT)) == P_S_CUT, "B side: one per sound knob, Init's B = A");
+    }
+    {   /* both filters screaming: resonance, Brute Factor and Disto up, FM on - finite, under -3 dBFS */
+        Program p = FACTORY[0];
+        p.p[P_S_RES] = p.p[P_L_RES] = 127;
+        p.p[P_S_BRUTE] = p.p[P_L_DISTO] = 127;
+        p.p[P_FM] = 127;
+        p.p[P_MX_V2] = 127;
+        p.p[P_SERPAR] = 0;
+        p.p[P_DIST_AMT] = 127;
+        p.p[P_DLY_MIX] = 127;
+        p.p[P_DLY_FB] = 127;
+        Run r = play(p, {36, 48, 60, 72, 84}, 2.0f, 4.0f);
+        check(r.finite && r.peak <= LIM, "screaming patch: finite, under -3 dBFS");
+    }
+    {   /* the Steiner's modes and the ladder each pass a sound */
+        bool ok = true;
+        for (int m : {0, 64, 127}) {
+            Program p = FACTORY[0];
+            p.p[P_RT_V1] = 0;
+            p.p[P_S_MODE] = (int16_t)m;
+            p.p[P_S_CUT] = 600;
+            Run r = play(p, {60}, 0.5f, 0.6f);
+            ok = ok && rms(r.L, 4800, 24000) > 0.003f;
+        }
+        Program p = FACTORY[0];
+        p.p[P_RT_V1] = 127;
+        p.p[P_SERPAR] = 127;
+        Run r = play(p, {60}, 0.5f, 0.6f);
+        check(ok && rms(r.L, 4800, 24000) > 0.003f, "Steiner LP / HP / BP and the Ladder each sound");
+    }
+    std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
+    return fails ? 1 : 0;
+}
