@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.1
 - Fixed: on a Mac it crashed a few seconds after the mouse went over the panel (the tooltips)
 - LFO 2 and LFO 3 lights show their own LFO
 
