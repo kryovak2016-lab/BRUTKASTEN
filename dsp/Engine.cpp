@@ -1276,12 +1276,12 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
         setW(w2, cur[SM_TS2], cur[SM_SQ2], cur[SM_PW2]);
         const float i1 = cur[SM_INC1] * iso, i2 = cur[SM_INC2] * iso;
         const float sO = cur[SM_SCUT] + cur[SM_SENV] * fe, lO = cur[SM_LCUT] + cur[SM_LENV] * fe;
-        const float sk = 2.0f - 1.98f * std::sqrt(cur[SM_SRES]);
-        const float rL = cur[SM_LRES];
+        const float sk = 2.0f - 1.98f * std::sqrt(maxf(0.0f, cur[SM_SRES]));
+        const float rL = clampf(cur[SM_LRES], 0.0f, 1.0f);   /* (the smoothing can land a hair under 0: pow/sqrt of it is NaN) */
         const float kL = 5.4f * std::pow(rL, 2.3f);
         const float rGain = 1.0f + 1.2f * std::pow(rL, 6.0f);   /* (measured: at full resonance it sings some 7 dB over the plain sound) */   /* (measured: little peak below 3/4, self-oscillation only at the top) */
         const float drvL = 1.0f + 5.0f * cur[SM_DISTO] * cur[SM_DISTO];
-        const float dGain = fexp2(0.83f * std::pow(cur[SM_DISTO], 0.6f));   /* (measured: DISTO makes it some 3-4 dB louder, early in its travel) */
+        const float dGain = fexp2(0.83f * std::pow(maxf(0.0f, cur[SM_DISTO]), 0.6f));   /* (measured: DISTO makes it some 3-4 dB louder, early in its travel) */
         const float brute = cur[SM_BRUTE] * cur[SM_BRUTE] * 1.9f;
         const float metal = cur[SM_METAL], fm = cur[SM_FM] * cur[SM_FM] * 5.0f, subG = cur[SM_SUB];
         const float mode = cur[SM_SMODE], sp = cur[SM_SERPAR];

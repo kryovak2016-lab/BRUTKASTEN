@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Fixed: stepping through programs fast while playing could mute BRUTKASTEN until it was reloaded
 
 ## 1.4
 - Matrix zoom: a click on the matrix's row names zooms it (with its display); in STUDIO a click on a card's title zooms that card
