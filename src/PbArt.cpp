@@ -1,0 +1,563 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (BRUTKASTEN) */
+#include "PbArt.h"
+#include "BrkParts.h"
+#include "ui/Look.h"
+#include "ui/P6Parts.h"
+#include <cmath>
+
+using namespace juce;
+using f5ui::Face;
+
+namespace pb
+{
+namespace
+{
+constexpr float PI = MathConstants<float>::pi;
+/* the lamp: up and to the left of the synth */
+const Point<float> LIGHT(-0.6f, -0.8f);
+float lum(float a) { return std::sin(a) * LIGHT.x - std::cos(a) * LIGHT.y; }   /* a facet facing a (from up, clockwise) */
+Point<float> dirOf(float a) { return {std::sin(a), -std::cos(a)}; }
+
+/* the coat's flake: a small tile of fine grain, drawn at the screen's own pixels */
+const Image &flake()
+{
+    static Image im = [] {
+        Image t(Image::ARGB, 160, 160, true, SoftwareImageType());
+        Image::BitmapData bd(t, Image::BitmapData::writeOnly);
+        Random r(4711);
+        for (int y = 0; y < 160; y++)
+            for (int x = 0; x < 160; x++) {
+                float v = r.nextFloat();
+                uint8 a = (uint8)(v > 0.985f ? 34 : v > 0.93f ? 14 : v < 0.05f ? 18 : 6);
+                bd.setPixelColour(x, y, (v > 0.5f ? Colours::white : Colours::black).withAlpha(a));
+            }
+        return t;
+    }();
+    return im;
+}
+
+void tri(Path &p, Point<float> a, Point<float> b, Point<float> c)
+{
+    p.startNewSubPath(a);
+    p.lineTo(b);
+    p.lineTo(c);
+    p.closeSubPath();
+}
+} // namespace
+
+void coat(Graphics &g, Rectangle<float> r)
+{
+    /* steel blue, a hair darker to the top, the lamp's broad pool up left running out over the coat */
+    g.setGradientFill(ColourGradient(col::blue.darker(0.12f), r.getX(), r.getY(), col::blue.brighter(0.06f), r.getX(), r.getBottom(), false));
+    g.fillRect(r);
+    ColourGradient pool(Colours::white.withAlpha(0.075f), r.getX() + r.getWidth() * 0.22f, r.getY() - r.getHeight() * 0.2f,
+                        Colours::white.withAlpha(0.0f), r.getX() + r.getWidth() * 0.62f, r.getY() + r.getHeight() * 0.9f, true);
+    pool.addColour(0.45, Colours::white.withAlpha(0.03f));
+    g.setGradientFill(pool);
+    g.fillRect(r);
+    const float sc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    g.setFillType(FillType(flake(), AffineTransform::scale(1.0f / sc)));
+    g.fillRect(r);
+}
+
+void field(Graphics &g, Rectangle<float> r, Colour fill, const String &name, Colour stripe, bool rim, float tabCx)
+{
+    g.setColour(fill);
+    g.fillRect(r);
+    /* a faint sheen of the lamp in the coat of the field, the edge a hair darker */
+    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.035f), r.getX(), r.getY(), Colours::white.withAlpha(0.0f), r.getRight(), r.getBottom(), false));
+    g.fillRect(r);
+    if (rim) {
+        g.setColour(Colours::black.withAlpha(0.35f));
+        g.drawRect(r, 0.8f);
+    }
+    if (name.isEmpty())
+        return;
+    g.setColour(stripe);
+    g.fillRect(r.withHeight(3.0f));
+    auto f = f5ui::font(Face::label, 10.5f).boldened();
+    const float tw = f5ui::textWidth(f, name) + 30.0f, th = 12.0f, cx = tabCx > 0.0f ? tabCx : r.getCentreX();
+    Path tab;
+    tab.startNewSubPath(cx - tw * 0.5f, r.getY() + 2.0f);
+    tab.lineTo(cx + tw * 0.5f, r.getY() + 2.0f);
+    tab.lineTo(cx + tw * 0.5f - 5.0f, r.getY() + th);
+    tab.lineTo(cx - tw * 0.5f + 5.0f, r.getY() + th);
+    tab.closeSubPath();
+    g.fillPath(tab);
+    g.setColour(col::ink);
+    g.setFont(f);
+    g.drawText(name, Rectangle<float>(tw, th - 1.0f).withCentre({cx, r.getY() + th * 0.5f + 1.0f}), Justification::centred, false);
+}
+
+void box(Graphics &g, Rectangle<float> r, const String &t, float size, Colour c)
+{
+    g.setColour(c);
+    g.drawRect(r, 1.0f);
+    g.setFont(f5ui::font(Face::label, size).boldened());
+    g.drawText(t, r, Justification::centred, false);
+}
+
+void ticks(Graphics &g, Point<float> c, float r0, float r1, Colour ink, bool zero)
+{
+    const int n = 31;
+    for (int i = 0; i < n; i++) {
+        const float a = (-150.0f + 300.0f * (float)i / (float)(n - 1)) * PI / 180.0f;
+        const bool lng = i == 0 || i == n - 1 || (zero && i == n / 2);
+        const float e = lng ? r1 + (r1 - r0) * 0.25f : r1;
+        const auto d = dirOf(a);
+        g.setColour(ink.withAlpha(lng ? 1.0f : 0.92f));
+        g.drawLine(Line<float>(c + d * r0, c + d * e), lng ? 1.5f : 1.15f);
+    }
+    if (zero) {
+        g.setColour(ink);
+        g.setFont(f5ui::font(Face::label, 8.5f).boldened());
+        g.drawText("0", Rectangle<float>(12.0f, 10.0f).withCentre(c + Point<float>(0.0f, -(r1 + (r1 - r0) * 0.25f) - 6.0f)), Justification::centred, false);
+    }
+}
+
+namespace
+{
+/* the faceted knob: a seven-sided body, tapering, its top shifted toward the lamp (the camera a little low and to the
+   right), the white line over the top from near the middle to the edge and down the facet under it */
+void faceted(Graphics &g, Point<float> c, float R, float ang, bool white, int seed)
+{
+    const float rot = ang + PI / 7.0f;                  /* (the line ends on a flat, not a corner) */
+    const Point<float> ct = c + Point<float>(-0.13f, -0.21f) * R, cb = c + Point<float>(0.05f, 0.09f) * R;
+    const float rt = R * 0.86f, rb = R * 1.0f;
+    Random rnd(seed);
+    /* its shadow on the panel */
+    g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.55f), cb.x + R * 0.15f, cb.y + R * 0.2f, Colours::black.withAlpha(0.0f), cb.x + R * 1.35f, cb.y + R * 0.2f, true));
+    g.fillEllipse(Rectangle<float>(R * 2.6f, R * 2.6f).withCentre(cb + Point<float>(R * 0.15f, R * 0.2f)));
+    Point<float> tv[7], bv[7];
+    for (int i = 0; i < 7; i++) {
+        float a = rot + (float)i * 2.0f * PI / 7.0f;
+        tv[i] = ct + dirOf(a) * rt;
+        bv[i] = cb + dirOf(a) * rb;
+    }
+    const Colour sideLo = white ? Colour(0xffa9acb1) : Colour(0xff0b0c0d), sideHi = white ? Colour(0xfff4f5f7) : Colour(0xff3b3d42);
+    auto sideCol = [&](float l) { return sideLo.interpolatedWith(sideHi, jlimit(0.0f, 1.0f, 0.42f + 0.5f * l)); };
+    Path base;
+    base.addPolygon(cb, 7, rb, rot);
+    g.setColour(sideLo);
+    g.fillPath(base.createPathWithRoundedCorners(R * 0.12f));
+    const Point<float> away = cb - ct;
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0; i < 7; i++) {
+            const int j = (i + 1) % 7;
+            const float a = rot + ((float)i + 0.5f) * 2.0f * PI / 7.0f;
+            const auto d = dirOf(a);
+            const bool front = d.x * away.x + d.y * away.y > -0.02f * R;
+            if (front != (pass == 1))
+                continue;
+            Path q;
+            q.startNewSubPath(tv[i]);
+            q.lineTo(tv[j]);
+            q.lineTo(bv[j]);
+            q.lineTo(bv[i]);
+            q.closeSubPath();
+            const float l = lum(a);
+            ColourGradient sg(sideCol(l).brighter(0.08f), (tv[i].x + tv[j].x) * 0.5f, (tv[i].y + tv[j].y) * 0.5f,
+                              sideCol(l).darker(0.15f), (bv[i].x + bv[j].x) * 0.5f, (bv[i].y + bv[j].y) * 0.5f, false);
+            g.setGradientFill(sg);
+            g.fillPath(q);
+            g.setColour(Colours::white.withAlpha(white ? 0.12f : 0.035f));   /* (the facet's edges catch a hair of light) */
+            g.drawLine(Line<float>(tv[i], bv[i]), 0.6f);
+        }
+    /* the line down the facet the pointer faces, when that facet is seen */
+    const auto pd = dirOf(ang);
+    const float apo = std::cos(PI / 7.0f);
+    const bool lineSeen = pd.x * away.x + pd.y * away.y > -0.02f * R;
+    const Colour lineC = white ? Colour(0xff4d5157) : Colour(0xfff3f3ef);
+    if (lineSeen) {
+        const float l = lum(ang);
+        g.setColour(lineC.darker(white ? 0.0f : 0.25f - 0.2f * l));
+        g.drawLine(Line<float>(ct + pd * (rt * apo), cb + pd * (rb * apo - R * 0.03f)), R * 0.13f);
+    }
+    /* the top: matt, the lamp's dull sheen up left, each its own wear */
+    Path top;
+    top.addPolygon(ct, 7, rt, rot);
+    top = top.createPathWithRoundedCorners(R * 0.10f);
+    const Colour tc = white ? Colour(0xffe6e7ea) : Colour(0xff25272b);
+    ColourGradient tg(tc.brighter(white ? 0.05f : 0.22f), ct.x - rt * 0.7f, ct.y - rt * 0.7f, tc.darker(0.12f), ct.x + rt * 0.8f, ct.y + rt * 0.8f, false);
+    g.setGradientFill(tg);
+    g.fillPath(top);
+    {
+        Graphics::ScopedSaveState ss(g);
+        g.reduceClipRegion(top);
+        g.setGradientFill(ColourGradient(Colours::white.withAlpha(white ? 0.25f : 0.07f), ct.x - rt * 0.35f, ct.y - rt * 0.45f,
+                                         Colours::white.withAlpha(0.0f), ct.x + rt * 0.3f, ct.y - rt * 0.45f, true));
+        g.fillEllipse(Rectangle<float>(rt * 1.3f, rt * 1.0f).withCentre(ct + Point<float>(-rt * 0.35f, -rt * 0.45f)));
+        /* the thumb's polish, a few specks of dust */
+        const float pa = rnd.nextFloat() * 2.0f * PI;
+        g.setColour(Colours::white.withAlpha(white ? 0.0f : 0.03f + 0.03f * rnd.nextFloat()));
+        g.fillEllipse(Rectangle<float>(rt * 0.7f, rt * 0.45f).withCentre(ct + dirOf(pa) * rt * 0.3f));
+        for (int k = 0; k < 4; k++) {
+            auto p = ct + dirOf(rnd.nextFloat() * 2.0f * PI) * rt * (0.2f + 0.75f * rnd.nextFloat());
+            g.setColour((white ? Colour(0xff6a6d72) : Colour(0xffb8b4aa)).withAlpha(0.18f + 0.2f * rnd.nextFloat()));
+            g.fillEllipse(Rectangle<float>(0.9f, 0.9f).withCentre(p));
+        }
+    }
+    for (int i = 0; i < 7; i++) {   /* the top's edges: lit where they face the lamp */
+        const int j = (i + 1) % 7;
+        const float l = lum(rot + ((float)i + 0.5f) * 2.0f * PI / 7.0f);
+        if (l > 0.0f) {
+            g.setColour(Colours::white.withAlpha((white ? 0.4f : 0.16f) * l));
+            g.drawLine(Line<float>(tv[i], tv[j]), 0.7f);
+        }
+    }
+    /* the line over the top */
+    g.setColour(lineC);
+    Path ln;
+    ln.startNewSubPath(ct + pd * (rt * 0.12f));
+    ln.lineTo(ct + pd * (rt * apo - R * 0.02f));
+    g.strokePath(ln, PathStrokeType(R * 0.14f, PathStrokeType::mitered, PathStrokeType::rounded));
+}
+
+void silver(Graphics &g, Point<float> c, float r, float ang, int seed)
+{
+    /* a spun aluminium knob: its shadow, its short side, the spun top, a notch at the rim */
+    g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.55f), c.x + r * 0.12f, c.y + r * 0.18f, Colours::black.withAlpha(0.0f), c.x + r * 1.3f, c.y + r * 0.18f, true));
+    g.fillEllipse(Rectangle<float>(r * 2.6f, r * 2.6f).withCentre(c + Point<float>(r * 0.12f, r * 0.18f)));
+    auto side = Rectangle<float>(r * 2.0f, r * 2.0f).withCentre(c + Point<float>(r * 0.05f, r * 0.09f));
+    g.setGradientFill(ColourGradient(Colour(0xff8d939a), side.getX(), side.getY(), Colour(0xff3a3e44), side.getRight(), side.getBottom(), false));
+    g.fillEllipse(side);
+    auto top = Rectangle<float>(r * 1.86f, r * 1.86f).withCentre(c - Point<float>(r * 0.04f, r * 0.06f));
+    pony::spunTop(g, top.getCentre(), top.getWidth() * 0.5f, seed);
+    g.setColour(Colours::white.withAlpha(0.45f));
+    g.drawEllipse(top.reduced(0.4f), 0.8f);
+    const auto d = dirOf(ang);
+    g.setColour(Colour(0xff2a2d31));
+    g.drawLine(Line<float>(top.getCentre() + d * (r * 0.62f), top.getCentre() + d * (r * 0.9f)), jmax(1.2f, r * 0.08f));
+}
+
+void dial(Graphics &g, Point<float> c, float r)
+{
+    /* the light printed ring under a silver knob or MASTER VOLUME, its dark ticks */
+    g.setColour(Colours::black.withAlpha(0.3f));
+    g.fillEllipse(Rectangle<float>(r * 2.0f, r * 2.0f).withCentre(c + Point<float>(0.6f, 1.0f)));
+    g.setGradientFill(ColourGradient(Colour(0xffdfe6ec), c.x - r, c.y - r, Colour(0xffb8c3ce), c.x + r, c.y + r, false));
+    g.fillEllipse(Rectangle<float>(r * 2.0f, r * 2.0f).withCentre(c));
+    ticks(g, c, r * 0.76f, r * 0.92f, Colour(0xff3c4956), false);
+}
+} // namespace
+
+void knobPrint(Graphics &g, Rectangle<float> comp, int style, bool zero, int seed)
+{
+    ignoreUnused(seed);
+    const auto c = comp.getCentre();
+    const float s = jmin(comp.getWidth(), comp.getHeight());
+    switch (style) {
+    case 0:
+    case 1: ticks(g, c, s * 0.305f, s * 0.385f, style == 1 ? Colour(0xfff1f3f5) : col::print, zero); break;
+    case 2:
+    case 4: dial(g, c, s * 0.47f); break;
+    case 3: {
+        const float r = s * 0.48f;
+        g.setColour(Colours::black.withAlpha(0.35f));
+        g.fillEllipse(Rectangle<float>(r * 2.0f, r * 2.0f).withCentre(c + Point<float>(1.0f, 1.5f)));
+        g.setGradientFill(ColourGradient(Colour(0xff1b1d20), c.x - r, c.y - r, Colour(0xff060708), c.x + r, c.y + r, false));
+        g.fillEllipse(Rectangle<float>(r * 2.0f, r * 2.0f).withCentre(c));
+        g.setColour(Colours::white.withAlpha(0.08f));
+        g.drawEllipse(Rectangle<float>(r * 2.0f, r * 2.0f).withCentre(c).reduced(0.6f), 1.0f);
+        break;
+    }
+    default: break;
+    }
+}
+
+void knob(Graphics &g, Rectangle<float> comp, float ang, int style, int seed)
+{
+    const auto c = comp.getCentre();
+    const float s = jmin(comp.getWidth(), comp.getHeight());
+    switch (style) {
+    case 0: faceted(g, c, s * 0.295f, ang, false, seed); break;
+    case 1: faceted(g, c, s * 0.295f, ang, true, seed); break;
+    case 2: silver(g, c, s * 0.31f, ang, seed); break;
+    case 3: silver(g, c, s * 0.29f, ang, seed); break;
+    case 4: faceted(g, c, s * 0.27f, ang, false, seed); break;
+    default: break;
+    }
+}
+
+void key(Graphics &g, Rectangle<float> r, int style, bool lit, bool down, bool over)
+{
+    const float cr = jmin(r.getHeight() * 0.22f, 3.0f);
+    if (down)
+        r = r.translated(0.0f, 0.6f);
+    g.setColour(Colours::black.withAlpha(0.5f));
+    g.fillRoundedRectangle(r.translated(0.8f, 1.6f).expanded(0.6f), cr + 0.5f);
+    if (style == 0) {
+        g.setGradientFill(ColourGradient(Colour(0xff2f3135).brighter(over ? 0.1f : 0.0f), r.getX(), r.getY(), Colour(0xff121315), r.getX(), r.getBottom(), false));
+        g.fillRoundedRectangle(r, cr);
+        if (lit) {   /* the light bar along its top edge, lit from inside */
+            auto bar = r.withHeight(r.getHeight() * 0.3f).reduced(r.getWidth() * 0.06f, 0.0f).translated(0.0f, r.getHeight() * 0.08f);
+            g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.55f), bar.getCentreX(), bar.getCentreY(), Colours::white.withAlpha(0.0f), bar.getRight(), bar.getCentreY(), true));
+            g.fillRoundedRectangle(bar.expanded(2.0f, 2.0f), 2.0f);
+            g.setColour(Colour(0xfff6f9ff));
+            g.fillRoundedRectangle(bar.reduced(0.0f, bar.getHeight() * 0.2f), 1.5f);
+        }
+        g.setColour(Colours::white.withAlpha(0.13f));
+        g.drawLine(r.getX() + cr, r.getY() + 0.6f, r.getRight() - cr, r.getY() + 0.6f, 0.8f);
+        g.setColour(Colours::black.withAlpha(0.6f));
+        g.drawRoundedRectangle(r, cr, 0.7f);
+        return;
+    }
+    const Colour litC = style == 2 ? Colour(0xfff07a9b) : style == 3 ? Colour(0xff9fd3e8) : style == 4 ? Colour(0xff4fe6a5) : Colour(0xffe8e9ea);
+    Colour face = lit ? litC : Colour(0xffd5d7d9);
+    g.setGradientFill(ColourGradient(face.brighter(0.12f), r.getX(), r.getY(), face.darker(0.18f), r.getX(), r.getBottom(), false));
+    g.fillRoundedRectangle(r, cr);
+    if (lit) {
+        g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.45f), r.getCentreX(), r.getCentreY(), Colours::white.withAlpha(0.0f), r.getRight(), r.getCentreY(), true));
+        g.fillRoundedRectangle(r, cr);
+    }
+    g.setColour(Colours::black.withAlpha(0.35f));
+    g.drawRoundedRectangle(r, cr, 0.7f);
+    const Colour sym(0xff222428);
+    const auto m = r.getCentre();
+    const float h = r.getHeight() * 0.42f;
+    g.setColour(sym);
+    if (style == 1) {
+        g.setFont(f5ui::font(Face::label, r.getHeight() * 0.42f).boldened());
+        g.drawText("TAP", r, Justification::centred, false);
+    } else if (style == 2)
+        g.fillEllipse(Rectangle<float>(h, h).withCentre(m));
+    else if (style == 3)
+        g.fillRect(Rectangle<float>(h * 0.9f, h * 0.9f).withCentre(m));
+    else {
+        Path p;
+        tri(p, m + Point<float>(-h * 0.4f, -h * 0.5f), m + Point<float>(h * 0.55f, 0.0f), m + Point<float>(-h * 0.4f, h * 0.5f));
+        g.fillPath(p);
+    }
+}
+
+void pad(Graphics &g, Rectangle<float> r, int state, bool down)
+{
+    if (down)
+        r = r.reduced(0.5f);
+    g.setColour(Colours::black.withAlpha(0.4f));
+    g.fillRoundedRectangle(r.translated(0.6f, 1.2f), 2.0f);
+    if (state == 0) {
+        g.setGradientFill(ColourGradient(col::pad.brighter(0.12f), r.getX(), r.getY(), col::pad.darker(0.1f), r.getX(), r.getBottom(), false));
+        g.fillRoundedRectangle(r, 2.0f);
+    } else {
+        const Colour c = state == 2 ? col::padSel : col::padLit;
+        g.setGradientFill(ColourGradient(c.interpolatedWith(Colours::white, 0.6f), r.getCentreX(), r.getCentreY(), c.darker(0.08f), r.getRight(), r.getBottom(), true));
+        g.fillRoundedRectangle(r, 2.0f);
+    }
+    g.setColour(Colours::white.withAlpha(0.25f));
+    g.drawLine(r.getX() + 2.0f, r.getY() + 0.6f, r.getRight() - 2.0f, r.getY() + 0.6f, 0.7f);
+}
+
+void roundKey(Graphics &g, Rectangle<float> r, bool lit, bool down, bool small)
+{
+    const float d = jmin(r.getWidth(), r.getHeight());
+    auto c = r.withSizeKeepingCentre(d, d);
+    if (down)
+        c = c.reduced(0.6f);
+    g.setColour(Colours::black.withAlpha(0.45f));
+    g.fillEllipse(c.translated(0.6f, 1.4f));
+    const Colour base = small ? Colour(0xffe3e7ec) : col::round, on = small ? Colour(0xfffafcff) : col::roundLit;
+    const Colour f = lit ? on : base;
+    g.setGradientFill(ColourGradient(f.brighter(0.1f), c.getX(), c.getY(), f.darker(0.12f), c.getRight(), c.getBottom(), false));
+    g.fillEllipse(c);
+    if (lit) {
+        const Colour gl = small ? Colours::white : Colour(0xffd9c8ff);
+        g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.8f), c.getCentreX(), c.getCentreY(), gl.withAlpha(0.0f), c.getRight(), c.getCentreY(), true));
+        g.fillEllipse(c);
+    }
+    g.setColour(Colours::black.withAlpha(0.3f));
+    g.drawEllipse(c, 0.7f);
+}
+
+void faderSlot(Graphics &g, Rectangle<float> t)
+{
+    const float x = t.getCentreX();
+    for (int i = 0; i <= 10; i++) {   /* the ladder, both sides */
+        const float y = t.getBottom() - t.getHeight() * (float)i / 10.0f;
+        const float w = i == 0 || i == 5 || i == 10 ? 7.0f : 5.0f;
+        g.setColour(col::print.withAlpha(0.9f));
+        g.drawLine(x - 7.0f - w, y, x - 7.0f, y, 1.0f);
+        g.drawLine(x + 7.0f, y, x + 7.0f + w, y, 1.0f);
+    }
+    auto slot = Rectangle<float>(5.0f, t.getHeight() + 14.0f).withCentre(t.getCentre());
+    g.setColour(Colour(0xff050607));
+    g.fillRoundedRectangle(slot, 2.5f);
+    g.setColour(Colours::white.withAlpha(0.08f));
+    g.drawRoundedRectangle(slot.translated(0.4f, 0.6f), 2.5f, 0.6f);
+}
+
+void faderCap(Graphics &g, Rectangle<float> t, float pos, int seed)
+{
+    Random rnd(seed);
+    const float y = t.getBottom() - jlimit(0.0f, 1.0f, pos) * t.getHeight();
+    auto cap = Rectangle<float>(26.0f, 13.0f).withCentre({t.getCentreX() + (rnd.nextFloat() - 0.5f) * 0.6f, y});
+    g.setColour(Colours::black.withAlpha(0.5f));
+    g.fillRoundedRectangle(cap.translated(1.0f, 2.2f).expanded(0.5f), 2.0f);
+    g.setGradientFill(ColourGradient(Colour(0xff36383c), cap.getX(), cap.getY(), Colour(0xff121315), cap.getX(), cap.getBottom(), false));
+    g.fillRoundedRectangle(cap, 2.0f);
+    g.setColour(Colours::white.withAlpha(0.16f));
+    g.drawLine(cap.getX() + 2.0f, cap.getY() + 0.6f, cap.getRight() - 2.0f, cap.getY() + 0.6f, 0.8f);
+    g.setColour(Colour(0xfff1f1ed).withAlpha(0.92f - 0.1f * rnd.nextFloat()));
+    g.fillRect(Rectangle<float>(cap.getWidth() - 4.0f, 1.6f).withCentre(cap.getCentre()));
+}
+
+void wheel(Graphics &g, Rectangle<float> r, float pos, bool pitch)
+{
+    /* the slot, the silver wheel in it: its shaped profile bowing to one side (a crescent seen from above), knurled bands
+       closer together toward its ends where it turns away, the dark mark at its middle */
+    g.setColour(Colour(0xff08090a));
+    g.fillRoundedRectangle(r, 5.0f);
+    g.setColour(Colours::white.withAlpha(0.08f));
+    g.drawRoundedRectangle(r.reduced(0.5f), 5.0f, 0.8f);
+    auto w = r.reduced(r.getWidth() * 0.12f, 5.0f);
+    const float bow = w.getWidth() * 0.32f;
+    Path p;
+    const int N = 24;
+    for (int i = 0; i <= N; i++) {   /* the left edge, down */
+        const float t = (float)i / (float)N, y = w.getY() + t * w.getHeight();
+        const float x = w.getX() + bow * std::sin(t * PI);
+        if (i == 0) p.startNewSubPath(x, y); else p.lineTo(x, y);
+    }
+    for (int i = N; i >= 0; i--) {   /* the right edge, up */
+        const float t = (float)i / (float)N;
+        p.lineTo(w.getRight() + bow * 0.25f * std::sin(t * PI) - bow * 0.25f, w.getY() + t * w.getHeight());
+    }
+    p.closeSubPath();
+    ColourGradient cg(Colour(0xff9aa0a7), w.getX(), 0.0f, Colour(0xff70767d), w.getRight(), 0.0f, false);
+    cg.addColour(0.45, Colour(0xfff3f5f7));
+    cg.addColour(0.7, Colour(0xffd2d6db));
+    g.setGradientFill(cg);
+    g.fillPath(p);
+    Graphics::ScopedSaveState ss(g);
+    g.reduceClipRegion(p);
+    const float ph = (pos - (pitch ? 0.5f : 0.0f)) * 2.2f;
+    for (int i = -30; i < 30; i++) {
+        const float a = (float)i * 0.11f + std::fmod(ph, 0.11f);
+        if (std::abs(a) > 1.5f)
+            continue;
+        const float y = w.getCentreY() + std::sin(a) * w.getHeight() * 0.5f;
+        g.setColour(Colours::black.withAlpha(0.22f * std::cos(a)));
+        g.drawLine(w.getX(), y, w.getRight(), y, 0.8f);
+        g.setColour(Colours::white.withAlpha(0.3f * std::cos(a)));
+        g.drawLine(w.getX(), y + 0.9f, w.getRight(), y + 0.9f, 0.5f);
+    }
+    g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.6f), 0.0f, w.getY(), Colours::black.withAlpha(0.0f), 0.0f, w.getY() + w.getHeight() * 0.28f, false));
+    g.fillRect(w.withHeight(w.getHeight() * 0.28f));
+    g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.0f), 0.0f, w.getBottom() - w.getHeight() * 0.28f, Colours::black.withAlpha(0.65f), 0.0f, w.getBottom(), false));
+    g.fillRect(w.withTrimmedTop(w.getHeight() * 0.72f));
+    if (std::abs(ph) < 1.4f) {
+        const float my = w.getCentreY() - std::sin(ph) * w.getHeight() * 0.5f;
+        g.setColour(Colour(0xff26292d).withAlpha(0.85f * std::cos(ph)));
+        g.fillRect(Rectangle<float>(w.getX(), my - 1.0f, w.getWidth(), 2.0f));
+    }
+}
+
+void logo(Graphics &g, Rectangle<float> r)
+{
+    auto thin = f5ui::font(Face::label, r.getHeight() * 0.62f), bold = f5ui::font(Face::label, r.getHeight() * 0.62f).boldened();
+    const float w1 = f5ui::textWidth(thin, "BRUT"), w2 = f5ui::textWidth(bold, "KASTEN"), x0 = r.getCentreX() - (w1 + w2) * 0.5f;
+    g.setColour(col::print);
+    g.setFont(thin);
+    g.drawText("BRUT", Rectangle<float>(x0, r.getY(), w1 + 2.0f, r.getHeight() * 0.7f), Justification::centredLeft, false);
+    g.setFont(bold);
+    g.drawText("KASTEN", Rectangle<float>(x0 + w1, r.getY(), w2 + 4.0f, r.getHeight() * 0.7f), Justification::centredLeft, false);
+    g.setFont(f5ui::font(Face::label, r.getHeight() * 0.2f).boldened());
+    g.drawText("POLYPHONIC MORPHING SYNTHESIZER", Rectangle<float>(x0, r.getY() + r.getHeight() * 0.66f, w1 + w2, r.getHeight() * 0.3f), Justification::centredLeft, false);
+}
+
+void morphee(Graphics &g, Rectangle<float> r, float x, float y, float z)
+{
+    const float cr = jmin(r.getWidth(), r.getHeight()) * 0.16f;
+    g.setColour(Colours::black.withAlpha(0.5f));
+    g.fillRoundedRectangle(r.translated(2.0f, 4.0f), cr);
+    g.setGradientFill(ColourGradient(Colour(0xff1d1f22), r.getX(), r.getY(), Colour(0xff08090a), r.getRight(), r.getBottom(), false));
+    g.fillRoundedRectangle(r, cr);
+    g.setColour(Colours::white.withAlpha(0.12f));
+    g.drawRoundedRectangle(r.reduced(0.6f), cr, 1.0f);
+    auto in = r.reduced(r.getWidth() * 0.07f, r.getHeight() * 0.08f).withTrimmedBottom(r.getHeight() * 0.07f);
+    {
+        Graphics::ScopedSaveState ss(g);
+        Path p;
+        p.addRoundedRectangle(in, cr * 0.6f);
+        g.reduceClipRegion(p);
+        walnut(g, in, 37);
+        g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.12f), in.getX(), in.getY(), Colours::white.withAlpha(0.0f), in.getCentreX(), in.getCentreY(), false));
+        g.fillRect(in);
+        /* where the finger is: a soft light in the wood */
+        Point<float> p0(in.getX() + x * in.getWidth(), in.getBottom() - y * in.getHeight());
+        const float rad = in.getHeight() * (0.12f + 0.2f * z);
+        g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.18f + 0.3f * z), p0.x, p0.y, Colours::white.withAlpha(0.0f), p0.x + rad, p0.y, true));
+        g.fillEllipse(Rectangle<float>(rad * 2.0f, rad * 2.0f).withCentre(p0));
+    }
+    g.setColour(Colours::black.withAlpha(0.6f));
+    g.drawRoundedRectangle(in, cr * 0.6f, 1.2f);
+    g.setColour(Colour(0xfff4f6f8));
+    g.setFont(f5ui::font(Face::label, r.getHeight() * 0.075f).boldened());
+    g.drawText("MORPHEE", Rectangle<float>(r.getWidth(), r.getHeight() * 0.1f).withCentre({r.getCentreX(), r.getBottom() - r.getHeight() * 0.065f}), Justification::centred, false);
+}
+
+void walnut(Graphics &g, Rectangle<float> r, int seed)
+{
+    /* oiled walnut, its grain running along the longer side: a warm base, broad lighter and darker figure, many thin dark
+       lines of their own strength gently wavering, short pores; drawn as strokes (no pixel writes: the same everywhere) */
+    Random rnd(seed);
+    const bool along = r.getHeight() >= r.getWidth();
+    const float U = along ? r.getWidth() : r.getHeight(), V = along ? r.getHeight() : r.getWidth();
+    auto pt = [&](float u, float v) { return along ? Point<float>(r.getX() + u, r.getY() + v) : Point<float>(r.getX() + v, r.getY() + u); };
+    g.setGradientFill(ColourGradient(Colour(0xff8a5238), r.getX(), r.getY(), Colour(0xff6a3c2a), r.getRight(), r.getBottom(), false));
+    g.fillRect(r);
+    for (int i = 0; i < 9; i++) {   /* the figure: broad soft streaks */
+        const float u = rnd.nextFloat() * U, wd = U * (0.04f + 0.1f * rnd.nextFloat());
+        const bool light = rnd.nextBool();
+        Path p;
+        p.startNewSubPath(pt(u, -2.0f));
+        const float k = (rnd.nextFloat() - 0.5f) * U * 0.2f;
+        p.cubicTo(pt(u + k, V * 0.33f), pt(u - k, V * 0.66f), pt(u + k * 0.5f, V + 2.0f));
+        g.setColour((light ? Colour(0xffb57a55) : Colour(0xff4a2819)).withAlpha(0.22f + 0.18f * rnd.nextFloat()));
+        g.strokePath(p, PathStrokeType(wd));
+    }
+    const int n = (int)(U * 0.9f);
+    for (int i = 0; i < n; i++) {   /* the fine grain */
+        const float u = rnd.nextFloat() * U, k = (rnd.nextFloat() - 0.5f) * 6.0f, k2 = (rnd.nextFloat() - 0.5f) * 6.0f;
+        Path p;
+        p.startNewSubPath(pt(u, -2.0f));
+        p.cubicTo(pt(u + k, V * 0.3f), pt(u + k2, V * 0.7f), pt(u + (k + k2) * 0.3f, V + 2.0f));
+        g.setColour(Colour(0xff2e170e).withAlpha(0.08f + 0.22f * rnd.nextFloat() * rnd.nextFloat()));
+        g.strokePath(p, PathStrokeType(0.35f + 0.6f * rnd.nextFloat()));
+    }
+    for (int i = 0; i < (int)(U * V * 0.004f); i++) {   /* pores */
+        const float u = rnd.nextFloat() * U, v = rnd.nextFloat() * V, l = 1.5f + 3.0f * rnd.nextFloat();
+        g.setColour(Colour(0xff26120a).withAlpha(0.35f));
+        g.drawLine(Line<float>(pt(u, v), pt(u, v + l)), 0.6f);
+    }
+    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.10f), r.getX(), r.getY(), Colours::black.withAlpha(0.18f), r.getRight(), r.getBottom(), false));
+    g.fillRect(r);
+}
+
+void glyph(Graphics &g, Rectangle<float> r, int what, Colour c)
+{
+    Path p;
+    const float x0 = r.getX(), x1 = r.getRight(), y0 = r.getY(), y1 = r.getBottom(), xm = r.getCentreX(), ym = r.getCentreY();
+    switch (what) {
+    case 0: p.startNewSubPath(x0, y1); p.lineTo(x1, y0); p.lineTo(x1, y1); break;
+    case 1: p.startNewSubPath(x0, y1); p.lineTo(xm, y0); p.lineTo(x1, y1); break;
+    case 2: p.startNewSubPath(x1, y0); p.lineTo(x0, y0); p.lineTo(xm, ym); p.lineTo(x0, y1); p.lineTo(x1, y1); break;
+    case 3: p.startNewSubPath(x0, y1); p.lineTo(x0, y0); p.lineTo(xm, y0); p.lineTo(xm, y1); p.lineTo(x1, y1); p.lineTo(x1, y0); break;
+    case 4:
+        p.startNewSubPath(x0, ym);
+        for (int i = 1; i <= 16; i++)
+            p.lineTo(x0 + (x1 - x0) * (float)i / 16.0f, ym - std::sin((float)i / 16.0f * 2.0f * PI) * (y1 - y0) * 0.5f);
+        break;
+    case 5: p.startNewSubPath(x0, y0); p.lineTo(x1, y1); p.lineTo(x1, y0); break;
+    case 6: p.startNewSubPath(x0, ym); p.lineTo(x0 + (x1 - x0) * 0.25f, ym); p.lineTo(x0 + (x1 - x0) * 0.25f, y0); p.lineTo(xm, y0); p.lineTo(xm, y1); p.lineTo(x0 + (x1 - x0) * 0.75f, y1); p.lineTo(x0 + (x1 - x0) * 0.75f, ym); p.lineTo(x1, ym); break;
+    default:
+        p.startNewSubPath(x0, ym);
+        p.cubicTo(x0 + (x1 - x0) * 0.3f, y0, xm, y1, x0 + (x1 - x0) * 0.75f, y0 + (y1 - y0) * 0.3f);
+        p.lineTo(x1, ym);
+        break;
+    }
+    g.setColour(c);
+    g.strokePath(p, PathStrokeType(1.1f, PathStrokeType::curved, PathStrokeType::rounded));
+}
+} // namespace pb

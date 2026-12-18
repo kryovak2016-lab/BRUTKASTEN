@@ -23,21 +23,27 @@
 namespace f5
 {
 /* ------------------------------------------------------------------ choices --- */
-enum LfoShape { LS_SINE, LS_TRI, LS_SAW, LS_RAMP, LS_SQUARE, LS_SH, LS_SMOOTH, NLFOSHAPE };
+enum LfoShape { LS_SINE, LS_TRI, LS_SQUARE, LS_RAMP, LS_SAW, LS_SH, LS_SMOOTH, NLFOSHAPE };   /* (the panel's LED row, left to right) */
+enum LfoMode { LM_MONO, LM_POLY, LM_RETRIG, NLFOMODE };
+enum DlyType { DY_BBD, DY_PING, DY_ALT, NDLYTYPE };
+enum RevType { RV_HALL, RV_PLATE, RV_ALT, NREVTYPE };
+enum FxMode { FXM_INSERT, FXM_SEND, FXM_BYPASS, NFXMODE };
+enum WheelMode { WH_MATRIX, WH_CUTOFF, WH_VIBRATO, WH_LFO1AMP, NWHEELMODE };
+enum MphMode { MM_MATRIX, MM_ARPSEQ, MM_MORPH, NMPHMODE };
 enum GlideMode { GM_RATE, GM_RATE_A, GM_TIME, GM_TIME_A, NGLIDEMODE };
 enum KeyMode { KM_LOW, KM_HIGH, KM_LAST, NKEYMODE };
 enum ArpMode { AM_UP, AM_DOWN, AM_UPDOWN, AM_RANDOM, AM_ASSIGN, NARPMODE };
 enum Divide { DV_HALF, DV_QTR, DV_8, DV_8D, DV_8S, DV_8T, DV_16, DV_16S, DV_16T, DV_32, NDIVIDE };
 enum DistType { DT_SOFT, DT_HARD, DT_FOLD, DT_RECT, DT_TUBE, DT_FUZZ, DT_CRUSH, NDISTTYPE };
-enum ModType { MT_CHORUS, MT_ENSEMBLE, MT_FLANGER, MT_PHASER, NMODTYPE };
+enum ModType { MT_CHORUS, MT_PHASER, MT_FLANGER, NMODTYPE };   /* (the panel: Chor / Pha / Alt) */
 /* the effect machines (ObFx.h) under the panel's MODULATION, DELAY and REVERB */
 enum FxType { FX_OFF, FX_BBD, FX_DDL, FX_CHO, FX_FL1, FX_FL2, FX_PH1, FX_PH2, FX_PH3, FX_RIN, FX_HAL, FX_ROO, FX_PLA, FX_SPR, NFXTYPE };
 enum VoiceCount { VC_12, VC_24, NVOICECOUNT };
 
 /* the matrix: what modulates (sources) and what it moves (destinations) */
-enum MatSrc {
-    MS_OFF, MS_MODENV, MS_VCFENV, MS_LFO1, MS_LFO2, MS_LFO3, MS_VELO, MS_AT, MS_WHEEL, MS_MPH_X, MS_MPH_Y, MS_MPH_Z,
-    MS_RIBBON, MS_KEY, MS_EXP, MS_RANDOM, NMATSRC
+enum MatSrc {   /* the matrix's twelve rows, A to L, as on the panel (Wheel + X: the mod wheel and MORPHEE's X together) */
+    MS_OFF, MS_VCFENV, MS_MODENV, MS_VOICES, MS_LFO1, MS_LFO2, MS_LFO3, MS_KEY, MS_VELO, MS_AT, MS_WHEELX, MS_RIBBONY, MS_EXPZ,
+    NMATSRC
 };
 enum MatDst {
     MD_OFF, MD_PITCH, MD_V1_PITCH, MD_V2_PITCH, MD_V1_SHAPE, MD_V2_SHAPE, MD_PW1, MD_PW2, MD_METAL, MD_FM, MD_SUB,
@@ -45,7 +51,7 @@ enum MatDst {
     MD_SERPAR, MD_AMP, MD_PAN, MD_LFO1_RATE, MD_LFO2_RATE, MD_LFO3_RATE, MD_MORPH, MD_DIST, MD_FXMOD, MD_DELAY, MD_REVERB,
     NMATDST
 };
-constexpr int NMAT = 12;
+constexpr int NMAT = 32;                          /* (slots: the grid's lit pads) */
 
 /* ------------------------------------------------------------- the parameters --- */
 enum Param {
@@ -58,6 +64,7 @@ enum Param {
     /* STEINER, LADDER, both */
     P_S_CUT, P_S_RES, P_S_BRUTE, P_S_MODE, P_S_ENV,
     P_L_CUT, P_L_RES, P_L_DISTO, P_L_ENV,
+    P_S_LEVEL, P_L_LEVEL,
     P_SERPAR, P_M_CUT, P_KTRACK,
     /* ENVELOPES: VCF, VCA (attack .. release in a row), MOD (delay first) */
     P_FE_ATT, P_FE_DEC, P_FE_SUS, P_FE_REL, P_FE_VEL,
@@ -65,24 +72,24 @@ enum Param {
     P_ME_DLY, P_ME_ATT, P_ME_DEC, P_ME_SUS, P_ME_REL,
     /* LFOs */
     P_L1_RATE, P_L1_WAVE, P_L1_PHASE, P_L1_RETRIG, P_LFO_SYNC,
-    P_L2_RATE, P_L2_WAVE, P_L2_FADE, P_L2_SYNC,
-    P_L3_RATE, P_L3_CURVE, P_L3_SYM, P_L3_SYNC,
+    P_L2_RATE, P_L2_WAVE, P_L2_FADE, P_L2_SYNC, P_L2_MODE,
+    P_L3_RATE, P_L3_CURVE, P_L3_SYM, P_L3_SYNC, P_L3_RETRIG, P_L3_SINGLE, P_L3_XL1,
     /* MATRIX: twelve slots, source / destination / amount (-63..63) each */
     P_MAT_S, P_MAT_D = P_MAT_S + NMAT, P_MAT_A = P_MAT_D + NMAT,
     /* EFFECTS */
     P_DIST_TYPE = P_MAT_A + NMAT, P_DIST_AMT, P_DIST_MIX,
     P_MOD_TYPE, P_MOD_RATE, P_MOD_DEPTH, P_MOD_MIX,
-    P_DLY_TIME, P_DLY_FB, P_DLY_MIX, P_DLY_SYNC,
-    P_REV_SIZE, P_REV_DAMP, P_REV_MIX,
+    P_DLY_TIME, P_DLY_FB, P_DLY_MIX, P_DLY_SYNC, P_DLY_TYPE,
+    P_REV_SIZE, P_REV_DAMP, P_REV_MIX, P_REV_TYPE, P_FX_MODE,
     P_STEREO, P_PGM_VOL,
     /* the last of the morphing ones; from here on the play settings (one side only) */
     P_MORPH_END,
     P_MORPH = P_MORPH_END, P_MPH_X, P_MPH_Y, P_MPH_Z, P_RIBBON,
     /* PLAY: voices, GLIDE, UNISON, the drift, VCM */
     P_VOICES, P_UNISON, P_UNI_VOICES, P_UNI_KEYMODE, P_UNI_RETRIG, P_VINTAGE,
-    P_GLIDE, P_GLIDE_RATE, P_GLIDE_MODE, P_PB_RANGE, P_VCM, P_FINISH,
+    P_GLIDE, P_GLIDE_RATE, P_GLIDE_MODE, P_PB_RANGE, P_VCM, P_FINISH, P_WHEEL_MODE, P_MPH_MODE, P_OCTAVE,
     /* CLOCK, ARPEGGIATOR, LOW SPLIT (the sequencer is the engine's, not on the panel) */
-    P_BPM, P_DIVIDE, P_ARP_ON, P_ARP_MODE, P_ARP_OCT, P_ARP_RELATCH, P_SEQ_PLAY,
+    P_BPM, P_DIVIDE, P_ARP_ON, P_ARP_MODE, P_ARP_OCT, P_ARP_RELATCH, P_ARP_GATE, P_SEQ_PLAY,
     P_SPLIT_1, P_SPLIT_2, P_SPLIT_POINT,
     /* the B side: one parameter for each morphing one (P_B0 + i) */
     P_B0,

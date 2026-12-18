@@ -247,7 +247,13 @@ void Engine::key(int note, float vel, bool down)
         /* the LFO synced: its cycle from the start with the first key (as the OB-6's) */
         if (!wasHeld)
             l2Fade = 0.0f;                       /* (LFO 2's FADE IN: from the first key) */
-        if ((P[P_LFO_SYNC] || P[P_L1_RETRIG]) && !wasHeld) {
+        if (P[P_L2_MODE] == LM_RETRIG)
+            lPh[1] = 0.0f;
+        if (P[P_L3_RETRIG]) {
+            lPh[2] = 0.0f;
+            l3Done = false;
+        }
+        if ((P[P_LFO_SYNC] || P[P_L1_RETRIG] == LM_RETRIG) && !wasHeld) {
             lfoZero = pos;
             lPh[0] = 0.0f;
         }
@@ -821,7 +827,7 @@ void Engine::clockChunk()
                     stopNote(K_SEQ + k);
                     sounding[k] = 0;
                 }
-    } else if (stepHigh && x - (double)s >= 0.5) {
+    } else if (stepHigh && x - (double)s >= (double)P[P_ARP_GATE] * 0.01 - 0.001) {
         stepHigh = false;
         /* the gate's second half: the arp's note let go, the sequencer's (unless the next step is a tie) */
         if (arpPlaying >= 0) {
@@ -961,23 +967,25 @@ float Engine::lfoHz() const { return lfoRateHz((float)P[P_L1_RATE]); }
 /* the matrix's sources that are the same for every voice (-1..1 or 0..1) */
 float Engine::matSrcGlobal(int s) const
 {
+    const int mm = prog.p[P_MPH_MODE];          /* (MORPHEE adds to the matrix's rows only in its MATRIX mode) */
+    const float mx = mm == MM_MATRIX ? (float)prog.p[P_MPH_X] / 127.0f : 0.0f, my = mm == MM_MATRIX ? (float)prog.p[P_MPH_Y] / 127.0f : 0.0f,
+                mz = mm == MM_MATRIX ? (float)prog.p[P_MPH_Z] / 127.0f : 0.0f;
+    const float wheel = prog.p[P_WHEEL_MODE] == WH_MATRIX ? ctl[1] : 0.0f;   /* (the wheel is the matrix's in MATRIX mode) */
     switch (s) {
     case MS_LFO1: return lOut[0];
     case MS_LFO2: return lOut[1];
     case MS_LFO3: return lOut[2];
-    case MS_WHEEL: return ctl[1];
     case MS_AT: return ctl[2];
-    case MS_MPH_X: return (float)prog.p[P_MPH_X] / 127.0f;
-    case MS_MPH_Y: return (float)prog.p[P_MPH_Y] / 127.0f;
-    case MS_MPH_Z: return (float)prog.p[P_MPH_Z] / 127.0f;
-    case MS_RIBBON: return ((float)prog.p[P_RIBBON] - 64.0f) / 63.0f;
-    case MS_EXP: return ctl[5];
+    case MS_WHEELX: return clampf(wheel + mx, 0.0f, 1.0f);
+    case MS_RIBBONY: return clampf(((float)prog.p[P_RIBBON] - 64.0f) / 63.0f + my, -1.0f, 1.0f);
+    case MS_EXPZ: return clampf(ctl[5] + mz, 0.0f, 1.0f);
     default: return 0.0f;
     }
 }
+
 static inline bool srcPerVoice(int s)
 {
-    return s == MS_MODENV || s == MS_VCFENV || s == MS_VELO || s == MS_KEY || s == MS_RANDOM || s == MS_AT;
+    return s == MS_MODENV || s == MS_VCFENV || s == MS_VELO || s == MS_KEY || s == MS_VOICES || s == MS_AT;
 }
 
 /* MORPH: MORPH plus what the matrix sends there (from the A side's slots: the matrix morphs too), the program as it
@@ -989,6 +997,8 @@ void Engine::morphChunk()
     for (int i = 0; i < NMAT; i++)
         if (A[P_MAT_D + i] == MD_MORPH && A[P_MAT_S + i] != MS_OFF && !srcPerVoice(A[P_MAT_S + i]))
             m += matSrcGlobal(A[P_MAT_S + i]) * (float)A[P_MAT_A + i] / 63.0f;
+    if (A[P_MPH_MODE] == MM_MORPH)
+        m += (float)A[P_MPH_X] / 127.0f;
     m = clampf(m, 0.0f, 1.0f);
     if (std::fabs(m - morphNow) < 1e-4f)
         return;
@@ -1083,7 +1093,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
             case MS_VCFENV: x = v.e[0].v; break;
             case MS_VELO: x = v.vel; break;
             case MS_KEY: x = ((float)v.note - 60.0f) / 60.0f; break;
-            case MS_RANDOM: x = v.prnd; break;
+            case MS_VOICES: x = v.prnd; break;
             case MS_AT: x = at; break;
             default: break;
             }
@@ -1112,7 +1122,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     else
         v.p2 = v.t2;
     float bendS = ctl[0] * (float)P[P_PB_RANGE] + (mpe && v.ch >= 2 ? v.mbend * 48.0f : 0.0f);
-    float pm = M[MD_PITCH] * 24.0f;
+    float pm = M[MD_PITCH] * 24.0f + 12.0f * (float)P[P_OCTAVE];
     float n1 = v.p1 + (float)P[P_V1_TUNE] + (float)P[P_V1_FINE] * 0.01f + tuneSemis + (c1 + v.uniDet + swtd_vcm_cents(&vcm[v.idx], v.p1)) * 0.01f +
                bendS + pm + M[MD_V1_PITCH] * 24.0f;
     float n2 = v.p2 + (float)P[P_V2_TUNE] + (float)P[P_V2_FINE] * 0.01f + tuneSemis + (c2 - v.uniDet * 0.8f + swtd_vcm_cents(&vcm[v.idx], v.p2)) * 0.01f +
@@ -1272,6 +1282,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
         const float brute = cur[SM_BRUTE] * cur[SM_BRUTE] * 1.9f;
         const float metal = cur[SM_METAL], fm = cur[SM_FM] * cur[SM_FM] * 5.0f, subG = cur[SM_SUB];
         const float mode = cur[SM_SMODE], sp = cur[SM_SERPAR];
+        const float sLv = 1.15f * (float)P[P_S_LEVEL] / 127.0f, lLv = 1.15f * (float)P[P_L_LEVEL] / 127.0f;
         const float r1 = cur[SM_RT1], r2 = cur[SM_RT2], rn = cur[SM_RTN];
         const float s1g = 1.0f - maxf(0.0f, r1), l1g = 1.0f + minf(0.0f, r1);
         const float s2g = 1.0f - maxf(0.0f, r2), l2g = 1.0f + minf(0.0f, r2);
@@ -1341,7 +1352,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
                 y0 = st == 0 ? softT(y * 1.15f) * (1.0f / 1.15f) : y;
             }
             float yL = y0 * 2.0f / drvL * (1.0f + 0.35f * cur[SM_DISTO]);
-            yos[q] = sp * yS + yL;
+            yos[q] = sp * yS * sLv + yL * lLv;
         }
         float y;
         if (os == 4)
@@ -1446,6 +1457,23 @@ void Engine::chunk()
             float c = ((float)P[P_L3_CURVE] - 64.0f) / 64.0f;
             t = std::pow(clampf(t, 0.0f, 1.0f), std::exp2(c * 2.0f));
             lOut[2] = 2.0f * t - 1.0f;
+            if (P[P_L3_SINGLE]) {                /* SINGLE: one cycle from the key, then it rests */
+                if (l3Done)
+                    lOut[2] = -1.0f;
+                else if (lPh[2] < l3Last)
+                    l3Done = true;
+            }
+            l3Last = lPh[2];
+            if (P[P_L3_XL1])                     /* x LFO 1: LFO 1 rides on it */
+                lOut[2] *= 0.5f + 0.5f * lOut[0];
+        }
+        /* the WHEEL's own jobs (MATRIX: it is a matrix row instead) */
+        const float wh = ctl[1];
+        switch (P[P_WHEEL_MODE]) {
+        case WH_CUTOFF: gMod[MD_M_CUT] += wh * 0.8f; break;
+        case WH_VIBRATO: gMod[MD_PITCH] += lOut[0] * wh * 0.02f; break;
+        case WH_LFO1AMP: lOut[0] *= wh; break;
+        default: break;
         }
     }
     std::memset(outL, 0, sizeof outL);
@@ -1515,22 +1543,28 @@ void Engine::chunk()
     }
     const float th = trackLo < 1e8f ? hzOf(trackLo) : 0.0f;
     {   /* MODULATION */
-        static const int MT[NMODTYPE] = {FX_CHO, FX_CHO, FX_FL1, FX_PH1};
+        static const int MT[NMODTYPE] = {FX_CHO, FX_PH1, FX_FL1};   /* (the panel: Chor / Pha / Alt = chorus, phaser, flanger) */
         int t = P[P_MOD_TYPE];
-        float depth = (float)P[P_MOD_DEPTH] + (t == MT_ENSEMBLE ? 30.0f : 0.0f);
+        float depth = (float)P[P_MOD_DEPTH] + 0.0f;
         float mix = clampf((float)P[P_MOD_MIX] + gMod[MD_FXMOD] * 127.0f, 0.0f, 127.0f) * 0.5f;
+        if (P[P_FX_MODE] == FXM_BYPASS)
+            mix = 0.0f;
         fxMod.set(mix > 0.5f, MT[t < 0 || t >= NMODTYPE ? 0 : t], mix, (float)P[P_MOD_RATE], clampf(depth, 0.0f, 127.0f), false, bpmCur, th);
         fxMod.process(outL, outR, CH);
     }
     {   /* DELAY: its level a send (the dry stays) */
         float mix = clampf((float)P[P_DLY_MIX] + gMod[MD_DELAY] * 127.0f, 0.0f, 127.0f) * 0.5f;
-        fxDly.set(mix > 0.5f, FX_DDL, mix, (float)P[P_DLY_TIME], (float)P[P_DLY_FB], P[P_DLY_SYNC] != 0, bpmCur, th);
+        if (P[P_FX_MODE] == FXM_BYPASS)
+            mix = 0.0f;
+        fxDly.set(mix > 0.5f, P[P_DLY_TYPE] == DY_BBD ? FX_BBD : FX_DDL, mix, (float)P[P_DLY_TIME], (float)P[P_DLY_FB], P[P_DLY_SYNC] != 0, bpmCur, th);
         fxDly.process(outL, outR, CH);
     }
     {   /* REVERB: TIME, DAMPING, its level a send */
         float mix = clampf((float)P[P_REV_MIX] + gMod[MD_REVERB] * 127.0f, 0.0f, 127.0f) * 0.5f;
         fxRev.dampOv = (float)P[P_REV_DAMP] * 0.8f;
-        fxRev.set(mix > 0.5f, FX_HAL, mix, (float)P[P_REV_SIZE], 30.0f, false, bpmCur, th);
+        if (P[P_FX_MODE] == FXM_BYPASS)
+            mix = 0.0f;
+        fxRev.set(mix > 0.5f, P[P_REV_TYPE] == RV_PLATE ? FX_PLA : P[P_REV_TYPE] == RV_ALT ? FX_ROO : FX_HAL, mix, (float)P[P_REV_SIZE], 30.0f, false, bpmCur, th);
         fxRev.process(outL, outR, CH);
     }
     if (P[P_FINISH]) {

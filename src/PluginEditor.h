@@ -17,7 +17,7 @@ class StudioView;
 class BrkPanel : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int W = 1800, H = 870;
+    static constexpr int W = 2576, H = 604;   /* (the PolyBrute 12's top, as the photo shows it, at its own scale) */
     explicit BrkPanel(BrkProcessor &);
     ~BrkPanel() override;
     void paint(juce::Graphics &) override;
@@ -68,7 +68,16 @@ public:
     int side(int p) const { return editB && p >= 0 && p < f5::NMORPH ? f5::bOf(p) : p; }
     void setSkin(int s);
     int fxSel = 0;
-    int seqPage = 0;                             /* (the sequencer page the pads show: eight steps each) */                               /* EFFECT: the slot the knobs edit (0 A, 1 B), as on the OB-6 */
+    int seqPage = 0;
+    /* the matrix grid: 0 PRESETS, 1 MODS, 2 SEQUENCER; MODS: the page of eight destinations (keys 1-4); PRESETS: the bank */
+    int gridMode = 1, matPage = 0, presetBank = 0;
+    double tapAt = 0.0;
+    /* the panel's print (build() writes it, paintBackgroundRaw() draws it) */
+    struct Legend { float x, y; juce::String t; float size; bool ring; int align; };
+    std::vector<Legend> legends;
+    struct Glyph { juce::Rectangle<float> r; int what; };
+    std::vector<Glyph> glyphs;
+    juce::Rectangle<float> phoneKey;                             /* (the sequencer page the pads show: eight steps each) */                               /* EFFECT: the slot the knobs edit (0 A, 1 B), as on the OB-6 */
     int shownParam = -1;
     juce::RangedAudioParameter *shownGlobal = nullptr;
     double shownAt = -10.0;

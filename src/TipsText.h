@@ -4,9 +4,6 @@
 
 static const swtd::TipText kTips[] = {
     { "MORPH", u8"Blends the A side into the B side. The matrix can move it too." },
-    { "EDIT A", u8"The knobs edit the A side." },
-    { "EDIT B", u8"The knobs edit the B side." },
-    { "COPY A > B", u8"The B side becomes a copy of A - a start for morphing." },
     { "TUNE", u8"The oscillator's pitch in semitones." },
     { "TRI > SAW", u8"From the triangle to the sawtooth." },
     { "SQUARE", u8"The square laid over it." },
@@ -31,14 +28,11 @@ static const swtd::TipText kTips[] = {
     { "KEY TRACK", u8"The cutoffs follow the keys." },
     { "MORPHEE", u8"Touch and drag: X and Y, pressure is Z. Sources for the matrix." },
     { "RIBBON", u8"A source for the matrix; springs back to the middle." },
-    { "SOURCE", u8"The chosen slot's source." },
-    { "DESTINATION", u8"The chosen slot's destination." },
-    { "AMOUNT", u8"The chosen slot's amount, both ways." },
+    { "AMOUNT", u8"The chosen route's amount (the pink pad), both ways." },
     { "TYPE", u8"The picked effect's type." },
     { "PARAM 1", u8"The picked effect's first knob." },
     { "PARAM 2", u8"The picked effect's second knob." },
     { "GLIDE", u8"Slides from note to note." },
     { "VOLUME", u8"The plugin's level." },
-    { "SKIN", u8"NOIR or the original's champagne." },
     { nullptr, nullptr }
 };

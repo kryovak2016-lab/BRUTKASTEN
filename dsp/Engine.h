@@ -212,6 +212,8 @@ private:
     /* the LFOs (for all the voices), the matrix's sums of the sources that are the same for every voice */
     float lPh[3] = {}, lSh[3] = {}, lSm[3] = {}, lOut[3] = {}, l2Fade = 1.0f, rndG = 0.0f;
     float gMod[NMATDST] = {};
+    float l3Last = 0.0f;
+    bool l3Done = false;
     float matSrcGlobal(int s) const;
     void morphChunk();
     float dsL = 0.0f, dsR = 0.0f, dsK = 0.5f;   /* (the distortion's top cut) */

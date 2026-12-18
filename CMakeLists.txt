@@ -82,7 +82,7 @@ juce_add_binary_data(BrkData SOURCES
 target_sources(Brk PRIVATE
     swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp
     src/PluginEditor.cpp
-    src/StudioView.cpp src/BrkParts.cpp
+    src/StudioView.cpp src/BrkParts.cpp src/PbArt.cpp
     src/ui/Look.cpp src/ui/Render.cpp src/ui/P6Parts.cpp
     dsp/Engine.cpp
     dsp/Params.cpp
@@ -118,7 +118,7 @@ clap_juce_extensions_plugin(TARGET Brk
 option(BRK_SNAPSHOT "build BrkShot, the editor's picture" OFF)
 if(BRK_SNAPSHOT)
     juce_add_console_app(BrkShot PRODUCT_NAME "BrkShot")
-    target_sources(BrkShot PRIVATE tools/snapshot.cpp swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp src/PluginEditor.cpp src/StudioView.cpp src/BrkParts.cpp src/ui/Look.cpp src/ui/Render.cpp src/ui/P6Parts.cpp
+    target_sources(BrkShot PRIVATE tools/snapshot.cpp swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp src/PluginEditor.cpp src/StudioView.cpp src/BrkParts.cpp src/PbArt.cpp src/ui/Look.cpp src/ui/Render.cpp src/ui/P6Parts.cpp
         dsp/Engine.cpp dsp/Params.cpp dsp/Presets.cpp)
     target_include_directories(BrkShot PRIVATE dsp src swtd-remote)
     target_compile_definitions(BrkShot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1

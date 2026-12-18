@@ -79,7 +79,7 @@ void drawWoodCheek(juce::Graphics &g, juce::Rectangle<float> r, bool right, int 
     using namespace juce;
     const float sc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     const int w = jmax(1, (int)std::ceil(r.getWidth() * sc)), h = jmax(1, (int)std::ceil(r.getHeight() * sc));
-    Image img(Image::RGB, w, h, false);
+    Image img(Image::RGB, w, h, false, SoftwareImageType());   /* (pixels written below: a software image, or Windows drops them) */
     auto hsh = [seed](int a, int b) { uint32 x = (uint32)a * 374761393u + (uint32)b * 668265263u + (uint32)seed * 2246822519u;
                                        x = (x ^ (x >> 13)) * 1274126177u; return (float)((x ^ (x >> 16)) & 0xffff) / 65535.0f; };
     auto vn = [&](float x, float y) {    /* value noise, smooth */

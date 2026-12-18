@@ -856,7 +856,7 @@ void StudioView::build()
                 knob(lx + 152, Y2 + 40, P_L3_SYM, "SYMMETRY", AM);
             tog(lx, Y2 + 150, 140, yp[l], "SYNC", AM);
             if (l == 0)
-                tog(lx + 150, Y2 + 150, 140, P_L1_RETRIG, "RETRIG", AM);
+                list(lx + 150, Y2 + 150, 140, P_L1_RETRIG, "", AM);
         }
     }
 
@@ -866,10 +866,11 @@ void StudioView::build()
         float x = 18;
         card(x, Y3, 780, H3, "07", "MATRIX", PU);
         for (int i = 0; i < NMAT; i++) {
-            const float cx = x + 12 + 384.0f * (float)(i / 6), cy = Y3 + 34 + 29.0f * (float)(i % 6);
-            list(cx, cy, 156, P_MAT_S + i, "", PU);
-            list(cx + 162, cy, 156, P_MAT_D + i, "", PU);
-            list(cx + 324, cy, 52, P_MAT_A + i, "", PU);
+            /* (all 32 routes: four columns of eight) */
+            const int cx = (int)(x + 10 + 192.0f * (float)(i / 8)), cy = (int)(Y3 + 32 + 23.0f * (float)(i % 8));
+            add<SList>(P(P_MAT_S + i), "", PU)->setBounds(cx, cy, 72, 21);
+            add<SList>(P(P_MAT_D + i), "", PU)->setBounds(cx + 74, cy, 72, 21);
+            add<SList>(P(P_MAT_A + i), "", PU)->setBounds(cx + 148, cy, 40, 21);
         }
     }
     {

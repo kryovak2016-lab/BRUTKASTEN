@@ -9,17 +9,21 @@
 
 namespace f5
 {
-const char *const LFOSHAPE_NAME[NLFOSHAPE] = {"Sine", "Triangle", "Sawtooth", "Ramp", "Square", "Sample & Hold", "Smooth Random"};
+const char *const LFOSHAPE_NAME[NLFOSHAPE] = {"Sine", "Triangle", "Square", "Ramp Down", "Saw Up", "Random", "Smooth Random"};
+static const char *const LFOMODE[] = {"Mono", "Poly", "Retrig"};
+static const char *const DLYTYPE[] = {"BBD", "Ping Pong", "Digital"};
+static const char *const REVTYPE[] = {"Hall", "Plate", "Room"};
+static const char *const FXMODE[] = {"Insert", "Send", "Bypass"};
+static const char *const WHEELMODE[] = {"Matrix", "Cutoff", "Vibrato", "LFO 1 Amp"};
+static const char *const MPHMODE[] = {"Matrix", "Arp / Seq", "Morph"};
 static const char *const ONOFF[] = {"Off", "On"};
 static const char *const GLIDEMODE[] = {"Fixed Rate", "Fixed Rate A", "Fixed Time", "Fixed Time A"};
 static const char *const KEYMODE[] = {"Low", "High", "Last"};
 static const char *const ARPMODE[] = {"Up", "Down", "Up+Down", "Random", "Order"};
 static const char *const VOICECOUNT[] = {"12 Voices", "24 Voices"};
 const char *const DISTTYPE_NAME[NDISTTYPE] = {"Soft Clip", "Hard Clip", "Wavefold", "Rectify", "Tube", "Fuzz", "Crush"};
-const char *const MODTYPE_NAME[NMODTYPE] = {"Chorus", "Ensemble", "Flanger", "Phaser"};
-const char *const MATSRC_NAME[NMATSRC] = {"Off",      "Mod Env",   "VCF Env",   "LFO 1",  "LFO 2",      "LFO 3",
-                                          "Velocity", "Pressure",  "Mod Wheel", "Morphee X", "Morphee Y", "Morphee Z",
-                                          "Ribbon",   "Key Track", "Expression", "Random"};
+const char *const MODTYPE_NAME[NMODTYPE] = {"Chorus", "Phaser", "Flanger"};
+const char *const MATSRC_NAME[NMATSRC] = {"Off", "VCF Env", "Mod Env", "Voices", "LFO 1", "LFO 2", "LFO 3", "Key / Seq", "Velocity", "Aftertouch", "Wheel + X", "Ribbon + Y", "Exp 2 + Z"};
 const char *const MATDST_NAME[NMATDST] = {
     "Off",          "Pitch",        "VCO 1 Pitch",  "VCO 2 Pitch",  "VCO 1 Shape",  "VCO 2 Shape", "VCO 1 PW",
     "VCO 2 PW",     "Metalizer",    "FM 2 > 1",     "Sub",          "VCO 1 Level",  "VCO 2 Level", "Noise Level",
@@ -80,6 +84,8 @@ static const ParamDef A_SIDE[P_B0] = {
     N("l_res", "Ladder Resonance", 0, 127, 0),
     N("l_disto", "Ladder Disto", 0, 127, 0),
     BI("l_env", "Ladder Env Amount", 64),
+    N("s_level", "Steiner Level", 0, 127, 110),
+    N("l_level", "Ladder Level", 0, 127, 110),
     /* both */
     N("serpar", "Filters Series > Parallel", 0, 127, 127),
     BI("m_cut", "Master Cutoff", 64),
@@ -106,20 +112,24 @@ static const ParamDef A_SIDE[P_B0] = {
     {"l1_rate", "LFO 1 Rate", 0, 127, 64, K_LFOFREQ, nullptr},
     C("l1_wave", "LFO 1 Wave", NLFOSHAPE, LS_SINE, LFOSHAPE_NAME),
     N("l1_phase", "LFO 1 Phase", 0, 127, 0),
-    B("l1_retrig", "LFO 1 Retrig", 0),
+    C("l1_mode", "LFO 1 Mode", NLFOMODE, LM_MONO, LFOMODE),
     B("l1_sync", "LFO 1 Sync", 0),
     {"l2_rate", "LFO 2 Rate", 0, 127, 50, K_LFOFREQ, nullptr},
     C("l2_wave", "LFO 2 Wave", NLFOSHAPE, LS_TRI, LFOSHAPE_NAME),
     N("l2_fade", "LFO 2 Fade In", 0, 127, 0),
     B("l2_sync", "LFO 2 Sync", 0),
+    C("l2_mode", "LFO 2 Mode", NLFOMODE, LM_MONO, LFOMODE),
     {"l3_rate", "LFO 3 Rate", 0, 127, 40, K_LFOFREQ, nullptr},
     BI("l3_curve", "LFO 3 Curve", 64),
     N("l3_sym", "LFO 3 Symmetry", 0, 127, 64),
     B("l3_sync", "LFO 3 Sync", 0),
+    B("l3_retrig", "LFO 3 Retrig", 0),
+    B("l3_single", "LFO 3 Single", 0),
+    B("l3_xl1", "LFO 3 x LFO 1", 0),
     /* MATRIX */
-    MS(1), MS(2), MS(3), MS(4), MS(5), MS(6), MS(7), MS(8), MS(9), MS(10), MS(11), MS(12),
-    MD(1), MD(2), MD(3), MD(4), MD(5), MD(6), MD(7), MD(8), MD(9), MD(10), MD(11), MD(12),
-    MA(1), MA(2), MA(3), MA(4), MA(5), MA(6), MA(7), MA(8), MA(9), MA(10), MA(11), MA(12),
+    MS(1), MS(2), MS(3), MS(4), MS(5), MS(6), MS(7), MS(8), MS(9), MS(10), MS(11), MS(12), MS(13), MS(14), MS(15), MS(16), MS(17), MS(18), MS(19), MS(20), MS(21), MS(22), MS(23), MS(24), MS(25), MS(26), MS(27), MS(28), MS(29), MS(30), MS(31), MS(32),
+    MD(1), MD(2), MD(3), MD(4), MD(5), MD(6), MD(7), MD(8), MD(9), MD(10), MD(11), MD(12), MD(13), MD(14), MD(15), MD(16), MD(17), MD(18), MD(19), MD(20), MD(21), MD(22), MD(23), MD(24), MD(25), MD(26), MD(27), MD(28), MD(29), MD(30), MD(31), MD(32),
+    MA(1), MA(2), MA(3), MA(4), MA(5), MA(6), MA(7), MA(8), MA(9), MA(10), MA(11), MA(12), MA(13), MA(14), MA(15), MA(16), MA(17), MA(18), MA(19), MA(20), MA(21), MA(22), MA(23), MA(24), MA(25), MA(26), MA(27), MA(28), MA(29), MA(30), MA(31), MA(32),
     /* EFFECTS */
     C("dist_type", "Distortion Type", NDISTTYPE, DT_SOFT, DISTTYPE_NAME),
     N("dist_amt", "Distortion Drive", 0, 127, 0),
@@ -132,9 +142,12 @@ static const ParamDef A_SIDE[P_B0] = {
     N("dly_fb", "Delay Regeneration", 0, 127, 40),
     N("dly_mix", "Delay Level", 0, 127, 0),
     B("dly_sync", "Delay Sync", 1),
+    C("dly_type", "Delay Type", NDLYTYPE, DY_BBD, DLYTYPE),
     N("rev_size", "Reverb Time", 0, 127, 70),
     N("rev_damp", "Reverb Damping", 0, 127, 50),
     N("rev_mix", "Reverb Level", 0, 127, 0),
+    C("rev_type", "Reverb Type", NREVTYPE, RV_HALL, REVTYPE),
+    C("fx_mode", "FX", NFXMODE, FXM_INSERT, FXMODE),
     N("stereo", "Stereo Spread", 0, 127, 50),
     N("pgm_vol", "Program Volume", 0, 100, 75),
     /* MORPH, the touch plate, the ribbon */
@@ -156,6 +169,9 @@ static const ParamDef A_SIDE[P_B0] = {
     N("pb_range", "Pitch Bend Range", 0, 12, 2),
     N("vcm", "VCM", 0, 100, 60),
     B("finish", "Finish", 1),
+    C("wheel_mode", "Wheel", NWHEELMODE, WH_MATRIX, WHEELMODE),
+    C("mph_mode", "Morphee", NMPHMODE, MM_MATRIX, MPHMODE),
+    S("octave", "Octave", -2, 2, 0),
     /* CLOCK, ARP, LOW SPLIT */
     N("bpm", "Tempo", 30, 250, 120),
     C("divide", "Arp Rate", NDIVIDE, DV_16, DIVIDE_NAME_),
@@ -163,6 +179,7 @@ static const ParamDef A_SIDE[P_B0] = {
     C("arp_mode", "Arp Mode", NARPMODE, AM_UP, ARPMODE),
     N("arp_oct", "Arp Octaves", 1, 4, 1),
     B("arp_relatch", "Arp Hold", 0),
+    N("arp_gate", "Arp Gate", 5, 100, 50),
     B("seq_play", "Sequencer Play", 0),
     B("split1", "Low Split -1 Oct", 0),
     B("split2", "Low Split -2 Oct", 0),
