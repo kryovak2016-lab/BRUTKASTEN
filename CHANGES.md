@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.5
 - Fixed: stepping through programs fast while playing could mute BRUTKASTEN until it was reloaded
 
 ## 1.4
