@@ -98,9 +98,8 @@ void BrkProcessor::setValue(int p, int v)
 {
     auto *q = params[p];
     v = juce::jlimit(PARAMS[p].lo, PARAMS[p].hi, v);
-    q->beginChangeGesture();
+    gestures.touch(q);   /* (one gesture for a whole move: closed 300 ms after the last change, or at mouse up) */
     q->setValueNotifyingHost(q->convertTo0to1((float)v));
-    q->endChangeGesture();
 }
 
 void BrkProcessor::command(Cmd c, int v)

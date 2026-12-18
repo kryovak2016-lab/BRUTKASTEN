@@ -55,7 +55,8 @@ public:
     {
         shownPos = 0.5f;                         /* (an endless encoder: its dot at the top) */
     }
-    bool stepped = false;                        /* an encoder bound to a parameter: each detent one step */
+    bool stepped = false;
+    float wheelAcc = 0.0f;                       /* (a trackpad's small wheel deltas, summed up) */                        /* an encoder bound to a parameter: each detent one step */
     bool wing = false;                           /* (the pointer knob: RANGE, WAVEFORM) */
     bool big = false;                            /* (the large knob: MORPH) */
     bool petrol = false;                         /* (the filters' cutoffs, as on the PolyBrute) */
@@ -121,7 +122,8 @@ public:
             return;
         if (auto *p = target()) {
             startV = p->getValue();
-            p->beginChangeGesture();
+            if (!stepped)              /* (a stepped one: each step is its own change, turn() sets it) */
+                p->beginChangeGesture();
             if (onTouch)
                 onTouch(p);
         }
@@ -169,7 +171,7 @@ public:
     }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
-        int d = w.deltaY > 0 ? 1 : w.deltaY < 0 ? -1 : 0;
+        int d = gest::wheelSteps(wheelAcc, w);
         if (d == 0)
             return;
         if (!target || stepped) {
@@ -182,13 +184,11 @@ public:
             if (auto *ip = dynamic_cast<juce::AudioParameterInt *>(p)) {
                 int range = ip->getRange().getEnd() - ip->getRange().getStart();
                 int step = range > 300 ? 8 : 1;
-                p->beginChangeGesture();
+                panel.proc.gestures.touch(p);   /* (the whole turn one gesture) */
                 set(p, juce::jlimit(ip->getRange().getStart(), ip->getRange().getEnd(), ip->get() + d * step));
-                p->endChangeGesture();
             } else {
-                p->beginChangeGesture();
+                panel.proc.gestures.touch(p);
                 p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, p->getValue() + (float)d * 0.01f));
-                p->endChangeGesture();
             }
         }
     }
@@ -219,7 +219,12 @@ private:
                 p->endChangeGesture();
             }
     }
-    void set(juce::RangedAudioParameter *p, int v) { p->setValueNotifyingHost(p->convertTo0to1((float)v)); }
+    void set(juce::RangedAudioParameter *p, int v)
+    {
+        const float n = p->convertTo0to1((float)v);
+        if (std::abs(n - p->getValue()) > 1e-6f)   /* (a drag sends only real changes, not every pixel) */
+            p->setValueNotifyingHost(n);
+    }
     Panel &panel;
     Target target;
     std::function<void(juce::RangedAudioParameter *)> onTouch;
@@ -660,14 +665,22 @@ public:
     void mouseDown(const juce::MouseEvent &e) override
     {
         pressed = true;
+        for (int p : {P_MPH_X, P_MPH_Y, P_MPH_Z})   /* (the whole press one gesture each; Z until its ramp is down) */
+            panel.proc.gestures.hold(panel.proc.param(p), true);
         set(e.position);
         startTimerHz(60);
     }
     void mouseDrag(const juce::MouseEvent &e) override { set(e.position); }
-    void mouseUp(const juce::MouseEvent &) override { pressed = false; }
+    void mouseUp(const juce::MouseEvent &) override
+    {
+        pressed = false;
+        for (int p : {P_MPH_X, P_MPH_Y})
+            panel.proc.gestures.hold(panel.proc.param(p), false);
+    }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
-        panel.proc.setValue(P_MPH_Z, juce::jlimit(0, 127, panel.proc.value(P_MPH_Z) + (w.deltaY > 0 ? 6 : -6)));
+        if (int d = gest::wheelSteps(wheelAcc, w))
+            panel.proc.setValue(P_MPH_Z, juce::jlimit(0, 127, panel.proc.value(P_MPH_Z) + d * 6));
     }
 
 private:
@@ -682,8 +695,10 @@ private:
     {
         int z = panel.proc.value(P_MPH_Z), t = pressed ? 127 : 0;
         if (z == t) {
-            if (!pressed)
+            if (!pressed) {
                 stopTimer();
+                panel.proc.gestures.hold(panel.proc.param(P_MPH_Z), false);   /* (the ramp is down: Z's gesture ends) */
+            }
             return;
         }
         panel.proc.setValue(P_MPH_Z, z < t ? juce::jmin(t, z + 8) : juce::jmax(t, z - 8));
@@ -691,6 +706,7 @@ private:
     Panel &panel;
     int shown = -1;
     bool pressed = false;
+    float wheelAcc = 0.0f;
 };
 
 class Ribbon : public juce::Component, public Panel::Live
@@ -723,9 +739,17 @@ public:
             repaint();
         }
     }
-    void mouseDown(const juce::MouseEvent &e) override { set(e.position.x); }
+    void mouseDown(const juce::MouseEvent &e) override
+    {
+        panel.proc.gestures.hold(panel.proc.param(P_RIBBON), true);   /* (touch to let go: one gesture) */
+        set(e.position.x);
+    }
     void mouseDrag(const juce::MouseEvent &e) override { set(e.position.x); }
-    void mouseUp(const juce::MouseEvent &) override { panel.proc.setValue(P_RIBBON, 64); }   /* (let go: back to the middle) */
+    void mouseUp(const juce::MouseEvent &) override
+    {
+        panel.proc.setValue(P_RIBBON, 64);   /* (let go: back to the middle) */
+        panel.proc.gestures.hold(panel.proc.param(P_RIBBON), false);
+    }
 
 private:
     void set(float x)
@@ -864,7 +888,7 @@ public:
     void mouseDown(const juce::MouseEvent &e) override
     {
         int r, c;
-        if (!cellAt(e.position, r, c))
+        if (!cellAt(e.position, r, c) || e.getNumberOfClicks() > 1)   /* (a double click: once, not twice) */
             return;
         downR = r;
         downC = c;
@@ -1132,10 +1156,10 @@ public:
     }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
-        int d = w.deltaY > 0 ? 1 : w.deltaY < 0 ? -1 : 0;
-        if (d)
+        if (int d = gest::wheelSteps(wheelAcc, w))
             panel.valueTurn(d);
     }
+    float wheelAcc = 0.0f;
     void mouseDown(const juce::MouseEvent &e) override
     {
         /* a right click on the home page: PARA (the original's paraphony) or true POLY with 4 or 8 voices */
@@ -1480,12 +1504,11 @@ void Panel::valueTurn(int d)
 {
     if (page == P_HOME) {
         if (shownGlobal) {
-            shownGlobal->beginChangeGesture();
+            proc.gestures.touch(shownGlobal);   /* (a turn or drag: one gesture) */
             if (auto *ip = dynamic_cast<juce::AudioParameterInt *>(shownGlobal))
                 shownGlobal->setValueNotifyingHost(shownGlobal->convertTo0to1((float)(ip->get() + d)));
             else
                 shownGlobal->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, shownGlobal->getValue() + 0.01f * (float)d));
-            shownGlobal->endChangeGesture();
             shownAt = juce::Time::getMillisecondCounterHiRes() * 0.001;
         } else if (shownParam >= 0) {
             int range = PARAMS[shownParam].hi - PARAMS[shownParam].lo;
@@ -1960,6 +1983,8 @@ void Panel::build()
         }
         key(kx[0], 490, [this] {   /* TAP: the time between two taps */
             const double t = juce::Time::getMillisecondCounterHiRes() * 0.001, d = t - tapAt;
+            if (d < 0.2)   /* (a bounce: the earlier tap stays the start) */
+                return;
             tapAt = t;
             if (d > 0.2 && d < 2.0) {
                 proc.setValue(P_BPM, juce::jlimit(30, 250, (int)std::lround(60.0 / d)));

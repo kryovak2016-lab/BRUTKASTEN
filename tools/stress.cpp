@@ -16,6 +16,22 @@ int main(int argc, char **argv)
     });
     const int secs = argc > 1 ? std::atoi(argv[1]) : 10;
     BrkProcessor proc;
+    {   /* gestures: a move of 40 changes is one gesture; it closes by itself 300 ms after the last change */
+        struct Count : juce::AudioProcessorListener {
+            int begins = 0, ends = 0;
+            void audioProcessorParameterChanged(juce::AudioProcessor *, int, float) override {}
+            void audioProcessorChanged(juce::AudioProcessor *, const ChangeDetails &) override {}
+            void audioProcessorParameterChangeGestureBegin(juce::AudioProcessor *, int) override { begins++; }
+            void audioProcessorParameterChangeGestureEnd(juce::AudioProcessor *, int) override { ends++; }
+        } count;
+        proc.addListener(&count);
+        for (int i = 0; i < 40; i++) proc.setValue(f5::P_MPH_X, i);
+        const int during = count.begins;
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(600);
+        proc.removeListener(&count);
+        std::printf("gestures: %d begin while moving, %d begin / %d end after\n", during, count.begins, count.ends);
+        if (during != 1 || count.begins != count.ends) { std::puts("GESTURE FAIL"); return 2; }
+    }
     proc.setPlayConfigDetails(0, 2, 48000.0, 256);
     proc.prepareToPlay(48000.0, 256);
     std::atomic<bool> run{true};

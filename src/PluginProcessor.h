@@ -12,6 +12,7 @@
 #include "Presets.h"
 #include "SwtdRemote.h"
 #include "SwtdMidiLearn.h"
+#include "Gestures.h"
 
 class BrkProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
@@ -50,6 +51,7 @@ public:
     juce::AudioProcessorValueTreeState apvts;
     juce::RangedAudioParameter *param(int p) const { return params[p]; }
     int value(int p) const;                      /* a parameter now (its integer) */
+    gest::Gestures gestures;                      /* (after apvts: closed before the parameters go) */
     void setValue(int p, int v);                 /* (from the editor: a gesture, the host told) */
 
     /* the panel's commands to the engine (any thread; done at the next block) */
