@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.3
 - SAW > TRI turned the right way round, as on the original: left the saw, right the triangle (both oscillators). Your saved projects and programs keep their sound
 
 ## 1.2
