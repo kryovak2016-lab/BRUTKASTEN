@@ -768,7 +768,7 @@ void StudioView::build()
         add<GlassButton>("EDIT A", [this](juce::Component &) { panel.editB = false; repaint(); }, AM)->setBounds(1080, 16, 90, 42);
         add<GlassButton>("EDIT B", [this](juce::Component &) { panel.editB = true; repaint(); }, AM)->setBounds(1176, 16, 90, 42);
         add<SSeg>(juce::StringArray{"HOST SYNC"}, CY, G("host_sync"))->setBounds(1284, 28, 140, 22);
-        add<SKnob>(G("volume"), "MASTER", CY, 22.0f)->setBounds(1430, 2, 70, 80);
+        add<SKnob>(G("volume"), "MASTER", CY, 22.0f)->setBounds(1430, 8, 70, 76);
         add<GlassButton>("PHONE", [this](juce::Component &c) { proc.remote.showPanel(*this, c.getBounds().expanded(0, 4)); }, PU)->setBounds(1520, 16, 100, 42);
         add<GlassButton>("WRITE", [this](juce::Component &) { panel.writeDialog(); }, CY)->setBounds(1640, 16, 100, 42);
         add<GlassButton>("PANEL", [this](juce::Component &) { if (onPanel) onPanel(); }, CY)->setBounds(1760, 16, 242, 42);
@@ -814,6 +814,7 @@ void StudioView::build()
         knob(x + 12, Y1 + 240, P_SERPAR, "SER>PAR", CY);
         knob(x + 88, Y1 + 240, P_M_CUT, "MASTER", CY);
         knob(x + 164, Y1 + 240, P_KTRACK, "KEYTRACK", CY);
+        knob(x + 240, Y1 + 240, P_S_LEVEL, "LEVEL", CY);
     }
     {
         float x = 1488;
@@ -823,6 +824,7 @@ void StudioView::build()
         const char *n[5] = {"CUTOFF", "RESO", "DISTO", "ENV AMT", "NOISE FM"};
         for (int i = 0; i < 5; i++)
             knob(x + 12 + 76.0f * (float)i, Y1 + 158, k[i], n[i], CY);
+        knob(x + 12, Y1 + 240, P_L_LEVEL, "LEVEL", CY);
     }
 
     /* ---- row 2: the envelopes, the LFOs */
@@ -855,8 +857,13 @@ void StudioView::build()
             else
                 knob(lx + 152, Y2 + 40, P_L3_SYM, "SYMMETRY", AM);
             tog(lx, Y2 + 150, 140, yp[l], "SYNC", AM);
-            if (l == 0)
-                list(lx + 150, Y2 + 150, 140, P_L1_RETRIG, "", AM);
+            if (l < 2)
+                list(lx + 150, Y2 + 150, 140, l == 0 ? P_L1_RETRIG : P_L2_MODE, "", AM);
+            else {
+                tog(lx + 150, Y2 + 150, 70, P_L3_RETRIG, "RETRIG", AM);
+                tog(lx + 226, Y2 + 150, 70, P_L3_SINGLE, "SINGLE", AM);
+                tog(lx, Y2 + 190, 140, P_L3_XL1, "x LFO 1", AM);
+            }
         }
     }
 
@@ -868,9 +875,9 @@ void StudioView::build()
         for (int i = 0; i < NMAT; i++) {
             /* (all 32 routes: four columns of eight) */
             const int cx = (int)(x + 10 + 192.0f * (float)(i / 8)), cy = (int)(Y3 + 32 + 23.0f * (float)(i % 8));
-            add<SList>(P(P_MAT_S + i), "", PU)->setBounds(cx, cy, 72, 21);
-            add<SList>(P(P_MAT_D + i), "", PU)->setBounds(cx + 74, cy, 72, 21);
-            add<SList>(P(P_MAT_A + i), "", PU)->setBounds(cx + 148, cy, 40, 21);
+            add<SList>(P(P_MAT_S + i), "", PU)->setBounds(cx, cy, 66, 21);
+            add<SList>(P(P_MAT_D + i), "", PU)->setBounds(cx + 68, cy, 66, 21);
+            add<SList>(P(P_MAT_A + i), "", PU)->setBounds(cx + 136, cy, 52, 21);
         }
     }
     {
@@ -886,7 +893,10 @@ void StudioView::build()
         knob(x + 12, Y3 + 120, P_DLY_TIME, "TIME", PU, 28.0f);
         knob(x + 76, Y3 + 120, P_DLY_FB, "REGEN", PU, 28.0f);
         knob(x + 140, Y3 + 120, P_DLY_MIX, "DELAY", PU, 28.0f);
+        list(x + 214, Y3 + 114, 80, P_DLY_TYPE, "", PU);
         tog(x + 214, Y3 + 146, 80, P_DLY_SYNC, "SYNC", PU);
+        list(x + 214, Y3 + 190, 100, P_FX_MODE, "", PU);
+        list(x + 586, Y3 + 190, 68, P_REV_TYPE, "", PU);
         knob(x + 330, Y3 + 120, P_REV_SIZE, "TIME", PU, 28.0f);
         knob(x + 394, Y3 + 120, P_REV_DAMP, "DAMP", PU, 28.0f);
         knob(x + 458, Y3 + 120, P_REV_MIX, "REVERB", PU, 28.0f);
@@ -902,6 +912,10 @@ void StudioView::build()
         knob(x + 268, Y3 + 30, P_PB_RANGE, "BEND", AM, 28.0f);
         knob(x + 332, Y3 + 30, P_BPM, "TEMPO", AM, 28.0f);
         knob(x + 396, Y3 + 30, P_SPLIT_POINT, "SPLIT", AM, 28.0f);
+        knob(x + 460, Y3 + 30, P_ARP_GATE, "GATE", AM, 28.0f);
+        list(x + 12, Y3 + 192, 120, P_WHEEL_MODE, "", AM);
+        list(x + 140, Y3 + 192, 120, P_MPH_MODE, "", AM);
+        list(x + 268, Y3 + 192, 70, P_OCTAVE, "", AM);
         list(x + 12, Y3 + 120, 120, P_VOICES, "", AM);
         tog(x + 140, Y3 + 120, 100, P_UNISON, "UNISON", AM);
         list(x + 248, Y3 + 120, 120, P_UNI_VOICES, "", AM);
