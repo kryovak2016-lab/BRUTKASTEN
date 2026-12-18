@@ -34,5 +34,4 @@ static const swtd::TipText kTips[] = {
     { "PARAM 2", u8"The picked effect's second knob." },
     { "GLIDE", u8"Slides from note to note." },
     { "VOLUME", u8"The plugin's level." },
-    { nullptr, nullptr }
 };
