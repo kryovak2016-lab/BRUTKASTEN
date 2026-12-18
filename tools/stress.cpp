@@ -54,7 +54,7 @@ int main(int argc, char **argv)
             if (frames % 20 == 10)
                 ed->setSize((int)(BrkPanel::W * (0.5 + 0.05 * (frames % 9))), (int)(BrkPanel::H * (0.5 + 0.05 * (frames % 9))));
             const float sc = std::getenv("SCALE") ? (float)std::atof(std::getenv("SCALE")) : 2.0f;
-            juce::Image im(juce::Image::ARGB, (int)(ed->getWidth() * sc), (int)(ed->getHeight() * sc), true, juce::SoftwareImageType());
+            juce::Image im(juce::Image::ARGB, (int)(ed->getWidth() * sc), (int)(ed->getHeight() * sc), true, juce::NativeImageType());
             juce::Graphics g(im);
             g.addTransform(juce::AffineTransform::scale(sc));
             ed->paintEntireComponent(g, true);
