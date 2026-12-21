@@ -1139,23 +1139,24 @@ public:
         clip.addRoundedRectangle(r, 2.0f);
         g.reduceClipRegion(clip);
         const float w = r.getWidth(), h = r.getHeight();
-        {   /* the window, far out of focus: a soft cool glow at the top right, no edges */
-            float cx = r.getX() + w * 0.74f, cy = r.getY() + h * 0.05f;
-            ColourGradient win(Colour(0xffe6efff).withAlpha(0.10f), cx, cy, Colour(0xffe6efff).withAlpha(0.0f), cx + w * 0.30f, cy, true);
-            win.addColour(0.45, Colour(0xffe6efff).withAlpha(0.05f));
-            g.setGradientFill(win);
-            g.fillEllipse(Rectangle<float>(w * 0.62f, h * 0.9f).withCentre({cx, cy}));
+        {   /* the room's window in the glass, out of focus but plain to see: two panes and the bar, up right */
+            pb::softShape(g, pb::windowPanes(Rectangle<float>(r.getX() + w * 0.58f, r.getY() - h * 0.25f, w * 0.30f, h * 0.95f), -0.25f), Colour(0xffe6efff), 0.17f, h * 0.22f, 24);
         }
-        {   /* the lamp's sheen: a wide diagonal band, its edges fading out softly */
+        {   /* the lamp's sheen: a wide diagonal band, its edges fading out softly, a hot spot where it is nearest */
             Graphics::ScopedSaveState s2(g);
             g.addTransform(AffineTransform::shear(-0.55f, 0.0f).translated(h * 0.55f * 0.5f + r.getY() * 0.55f, 0.0f));
-            float bx = r.getX() + w * 0.30f, bw = w * 0.30f;
+            float bx = r.getX() + w * 0.24f, bw = w * 0.26f;
             ColourGradient bg(Colours::white.withAlpha(0.0f), bx - bw * 0.5f, 0.0f, Colours::white.withAlpha(0.0f), bx + bw * 0.5f, 0.0f, false);
-            bg.addColour(0.30, Colours::white.withAlpha(0.025f));
-            bg.addColour(0.50, Colours::white.withAlpha(0.06f));
-            bg.addColour(0.70, Colours::white.withAlpha(0.025f));
+            bg.addColour(0.30, Colours::white.withAlpha(0.04f));
+            bg.addColour(0.50, Colours::white.withAlpha(0.11f));
+            bg.addColour(0.70, Colours::white.withAlpha(0.04f));
             g.setGradientFill(bg);
             g.fillRect(Rectangle<float>(bx - bw * 0.5f, r.getY(), bw, h));
+        }
+        {
+            Path spot;
+            spot.addEllipse(Rectangle<float>(w * 0.10f, h * 0.22f).withCentre({r.getX() + w * 0.13f, r.getY() + h * 0.10f}));
+            pb::softShape(g, spot, Colour(0xfffff4e4), 0.22f, h * 0.10f, 10);
         }
         g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.06f), 0.0f, r.getY(), Colours::transparentWhite, 0.0f, r.getY() + h * 0.5f, false));
         g.fillRect(r);
@@ -2286,9 +2287,9 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
                     b = b.withSizeKeepingCentre(jmin(b.getWidth(), b.getHeight()) * 0.72f, jmin(b.getWidth(), b.getHeight()) * 0.72f);
                 tight.push_back(b);
             }
-        pb::dust(g, Rectangle<float>(48, 4, (float)W - 116.0f, LIP - 6.0f), tight, 900, 4711);
+        pb::dust(g, Rectangle<float>(48, 4, (float)W - 116.0f, LIP - 6.0f), tight, 600, 4711);
     }
-    pb::hairs(g, Rectangle<float>(50, 4, (float)W - 120.0f, LIP - 8.0f), keepOut, 55, 77);
+    pb::hairs(g, Rectangle<float>(50, 4, (float)W - 120.0f, LIP - 8.0f), keepOut, 16, 77);
     rvart::wear(g, Rectangle<float>(44, 0, (float)W - 108.0f, LIP), 1.0f / jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor()), played, keepOut);
 }
 

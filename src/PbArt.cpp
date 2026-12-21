@@ -37,6 +37,33 @@ const Image &flake()
     return im;
 }
 
+} // namespace
+
+/* a shape out of focus: stacked copies, each a little bigger and fainter, so it has no edge anywhere */
+void softShape(Graphics &g, const Path &shape, Colour c, float alpha, float soft, int steps)
+{
+    const auto b = shape.getBounds();
+    for (int i = steps - 1; i >= 0; i--) {
+        const float e = soft * (float)i / (float)steps;
+        const float sx = (b.getWidth() + 2.0f * e) / jmax(1.0f, b.getWidth()), sy = (b.getHeight() + 2.0f * e) / jmax(1.0f, b.getHeight());
+        g.setColour(c.withAlpha(alpha / (float)steps));
+        g.fillPath(shape, AffineTransform::scale(sx, sy, b.getCentreX(), b.getCentreY()));
+    }
+}
+
+/* the room's window as it shows in a glossy surface: two tall panes, the bar between, leaning with the view */
+Path windowPanes(Rectangle<float> r, float shear)
+{
+    Path p;
+    const float bar = r.getWidth() * 0.07f, pw = (r.getWidth() - bar) * 0.5f;
+    p.addRoundedRectangle(r.getX(), r.getY(), pw, r.getHeight(), r.getWidth() * 0.03f);
+    p.addRoundedRectangle(r.getX() + pw + bar, r.getY(), pw, r.getHeight(), r.getWidth() * 0.03f);
+    p.applyTransform(AffineTransform::shear(shear, 0.0f).translated(-shear * r.getCentreY(), 0.0f));
+    return p;
+}
+
+namespace
+{
 void tri(Path &p, Point<float> a, Point<float> b, Point<float> c)
 {
     p.startNewSubPath(a);
@@ -56,6 +83,20 @@ void coat(Graphics &g, Rectangle<float> r)
     pool.addColour(0.45, Colours::white.withAlpha(0.03f));
     g.setGradientFill(pool);
     g.fillRect(r);
+    /* what the satin paint reflects, blurred as satin does: the lamp's hot spot up left, the room's window up right,
+       both soft, the flake showing through them */
+    {
+        Graphics::ScopedSaveState ss(g);
+        g.reduceClipRegion(r.toNearestInt());
+        const float W = r.getWidth(), H = r.getHeight();
+        Path spot;
+        spot.addEllipse(Rectangle<float>(W * 0.16f, H * 0.30f).withCentre({r.getX() + W * 0.17f, r.getY() + H * 0.06f}));
+        softShape(g, spot, Colour(0xfffff6e8), 0.16f, W * 0.07f, 14);
+        softShape(g, windowPanes(Rectangle<float>(r.getX() + W * 0.60f, r.getY() - H * 0.05f, W * 0.20f, H * 0.55f), -0.18f), Colour(0xffdfe9ff), 0.15f, W * 0.05f, 22);
+        /* the floor's dark under the window: the lower right a touch deeper */
+        g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.0f), r.getX() + W * 0.7f, r.getY() + H * 0.5f, Colours::black.withAlpha(0.10f), r.getRight(), r.getBottom(), false));
+        g.fillRect(r);
+    }
     const float sc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     g.setFillType(FillType(flake(), AffineTransform::scale(1.0f / sc)));
     g.fillRect(r);
