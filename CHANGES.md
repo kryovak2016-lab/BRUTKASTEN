@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Fixed: HOLD next to ARP now holds the arp: the notes go on after you let go, a new chord takes their place, HOLD off stops them
 
 ## 1.6
 - The matrix has its own MOD MATRIX tab now: a click on it zooms the matrix (the zoom no longer sat on the AMOUNT knob)

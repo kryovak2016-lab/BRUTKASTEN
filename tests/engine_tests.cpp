@@ -59,6 +59,26 @@ int main()
         std::snprintf(t, sizeof t, "%s: sounds, finite, under -3 dBFS", FACTORY[i].name);
         check(r.finite && r.peak > 0.02f && r.peak <= LIM, t);
     }
+    {   /* the panel's HOLD with the ARP: the notes go on after the keys are up; a new chord takes their place; HOLD
+           off stops them */
+        Engine e;
+        e.prepare(48000.0f);
+        Program p = FACTORY[0];
+        p.p[P_ARP_ON] = 1;
+        p.p[P_ARP_RELATCH] = 1;
+        e.setProgram(p);
+        std::vector<float> L(512), R(512);
+        auto loud = [&](int blocks) { float m = 0; for (int b = 0; b < blocks; b++) { e.render(L.data(), R.data(), 512); for (float v : L) m = std::max(m, std::fabs(v)); } return m; };
+        e.noteOn(48, 0.9f); e.noteOn(55, 0.9f);
+        loud(20);
+        e.noteOff(48); e.noteOff(55);
+        const float held = loud(200);            /* (2 s after the keys are up) */
+        e.setParam(P_ARP_RELATCH, 0);
+        loud(100);
+        const float after = loud(50);
+        std::printf("      arp HOLD: %.3f with the keys up, %.4f after HOLD off\n", held, after);
+        check(held > 0.05f && after < 0.005f, "ARP + HOLD: the notes stay after the keys are up, go with HOLD off");
+    }
     {   /* SAW > TRI as on the original: left a saw (a strong 2nd harmonic), right a triangle (no even harmonics) */
         auto h2 = [](int shape) {
             Program p = FACTORY[0];
