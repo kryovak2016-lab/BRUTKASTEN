@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 2.0
 - BRUTE FACTOR rebuilt: real dirt and growl now, wild near the top; turned all the way up it no longer chokes the sound
 - DISTO rebuilt after recordings of the real synth: it adds overtones behind the ladder instead of making it duller
 
