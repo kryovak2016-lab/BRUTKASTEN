@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Four new factory sounds from the Discord by Da Bug: SP Deep Meridian, SP D-Tuned Bass, SP ARP Meridian, SP Solar Thread
 
 ## 1.7
 - Fixed: HOLD next to ARP now holds the arp: the notes go on after you let go, a new chord takes their place, HOLD off stops them

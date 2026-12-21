@@ -86,19 +86,40 @@ std::vector<Def> defs()
     };
 }
 
+/* whole programs from users (all their values, as saved): Da Bug's SP sounds */
+struct Whole {
+    const char *name;
+    std::vector<int> v;
+};
+const std::vector<Whole> &wholes()
+{
+    static const std::vector<Whole> w = {
+#include "PresetsSP.inc"
+    };
+    return w;
+}
+
 const std::vector<Program> &factory()
 {
     static const std::vector<Program> v = [] {
         std::vector<Program> r;
         for (auto &d : defs())
             r.push_back(make(d));
+        for (auto &w : wholes()) {
+            Program p;
+            programInit(p);
+            std::snprintf(p.name, NAME_LEN, "%s", w.name);
+            for (int i = 0; i < NPARAM && i < (int)w.v.size(); i++)
+                p.p[i] = (int16_t)w.v[(size_t)i];
+            r.push_back(p);
+        }
         return r;
     }();
     return v;
 }
 } // namespace
 
-const int NFACTORY = 4;
+const int NFACTORY = 8;
 const Program *const FACTORY = factory().data();
 const int NLEGACY = 0;
 const Program *const LEGACY = nullptr;

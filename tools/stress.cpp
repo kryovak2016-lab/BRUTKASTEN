@@ -7,6 +7,13 @@
 #include <atomic>
 #include <thread>
 
+static bool visibleIn(juce::Component &k, juce::Component &top)
+{
+    for (auto *c = &k; c != nullptr && c != &top; c = c->getParentComponent())
+        if (!c->isVisible()) return false;
+    return true;
+}
+
 int main(int argc, char **argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -129,6 +136,51 @@ int main(int argc, char **argv)
             }
             std::printf("matrix pads: %s\n", ok ? "ok" : "FAIL");
             if (!ok) return 2;
+        }
+        if (std::getenv("AUDIT")) {   /* every key on the panel and in STUDIO: a left click must change something (a value, the view, a page,
+                                         the picture); prints those that do nothing */
+            auto left = juce::ModifierKeys(juce::ModifierKeys::leftButtonModifier);
+            auto src = juce::Desktop::getInstance().getMainMouseSource();
+            BrkPanel *pn = nullptr;
+            for (auto *k : ed->getChildren()) if (auto *p = dynamic_cast<BrkPanel *>(k)) pn = p;
+            auto snap = [&] {
+                juce::String s;
+                for (int i = 0; i < f5::NPARAM; i++) s << proc.value(i) << ",";
+                s << pn->gridMode << pn->matPage << pn->presetBank << proc.uiView << proc.getCurrentProgram();
+                juce::Image im(juce::Image::RGB, ed->getWidth() / 2, ed->getHeight() / 2, true, juce::SoftwareImageType());
+                { juce::Graphics g(im); g.addTransform(juce::AffineTransform::scale(0.5f)); ed->paintEntireComponent(g, true); }
+                juce::uint64 h = 0;
+                for (int y = 0; y < im.getHeight(); y += 2) for (int x = 0; x < im.getWidth(); x += 2) h = h * 31u + (juce::uint64)im.getPixelAt(x, y).getARGB();
+                return std::make_pair(s, h);
+            };
+            for (int view = 0; view < 2; view++) {
+                std::vector<juce::Component::SafePointer<juce::Component>> all;
+                std::function<void(juce::Component &)> gather = [&](juce::Component &c) { for (auto *k : c.getChildren()) { all.push_back(k); gather(*k); } };
+                gather(*ed);
+                int n = 0;
+                for (auto &sp : all) {
+                    auto *k = sp.getComponent();
+                    if (k == nullptr || !visibleIn(*k, *ed)) continue;
+                    const juce::String nm = typeid(*k).name();
+                    if (nm.contains("Knob") || nm.contains("Fader") || nm.contains("Wheel") || nm.contains("Ribbon") || nm.contains("Morphee") || nm.contains("Grid") || nm.contains("Seg") || nm.contains("Tooltip") || nm.contains("Tab") || nm.contains("Shade")) continue;
+                    auto before = snap();
+                    auto mid = k->getLocalBounds().getCentre().toFloat();
+                    auto t = juce::Time::getCurrentTime();
+                    juce::MouseEvent ev(src, mid, left, 0.0f, 0, 0, 0, 0, k, k, t, mid, t, 1, false);
+                    k->mouseDown(ev);
+                    if (sp == nullptr) continue;
+                    k->mouseUp(ev);
+                    juce::MessageManager::getInstance()->runDispatchLoopUntil(60);
+                    n++;
+                    if (snap() == before)
+                        std::printf("NOTHING view %d %s at %d,%d '%s'\n", view, nm.toRawUTF8(), k->getBounds().getCentreX(), k->getBounds().getCentreY(), k->getName().toRawUTF8());
+                }
+                std::printf("view %d: %d clicked\n", view, n);
+                for (auto *c : ed->getChildren()) if (juce::String(typeid(*c).name()).contains("StudioView")) { for (auto *o : ed->getChildren()) o->setVisible(false); c->setVisible(true); }
+            }
+            std::puts("audit done");
+            std::fflush(stdout);
+            std::_Exit(0);   /* (a check only: no orderly teardown needed) */
         }
         if (std::getenv("REALWIN")) {   /* (a real window, painted by the system: on a Mac, CoreGraphics) */
             ed->addToDesktop(juce::ComponentPeer::windowHasTitleBar);
