@@ -126,16 +126,18 @@ void faceted(Graphics &g, Point<float> c, float R, float ang, bool white, int se
     const Point<float> ct = c + Point<float>(-0.13f, -0.21f) * R, cb = c + Point<float>(0.05f, 0.09f) * R;
     const float rt = R * 0.86f, rb = R * 1.0f;
     Random rnd(seed);
-    /* its shadow on the panel */
-    g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.55f), cb.x + R * 0.15f, cb.y + R * 0.2f, Colours::black.withAlpha(0.0f), cb.x + R * 1.35f, cb.y + R * 0.2f, true));
-    g.fillEllipse(Rectangle<float>(R * 2.6f, R * 2.6f).withCentre(cb + Point<float>(R * 0.15f, R * 0.2f)));
+    /* its contact shadow (the long one the lamp casts lies on the panel's own picture) */
+    g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.5f), cb.x + R * 0.08f, cb.y + R * 0.12f, Colours::black.withAlpha(0.0f), cb.x + R * 1.18f, cb.y + R * 0.12f, true));
+    g.fillEllipse(Rectangle<float>(R * 2.36f, R * 2.36f).withCentre(cb + Point<float>(R * 0.08f, R * 0.12f)));
+    /* no two alike: each a hair lighter or darker, a hair warmer or greyer (sun, hands, age) */
+    const float tone = (rnd.nextFloat() - 0.5f) * 0.10f;
     Point<float> tv[7], bv[7];
     for (int i = 0; i < 7; i++) {
         float a = rot + (float)i * 2.0f * PI / 7.0f;
         tv[i] = ct + dirOf(a) * rt;
         bv[i] = cb + dirOf(a) * rb;
     }
-    const Colour sideLo = white ? Colour(0xffa9acb1) : Colour(0xff0b0c0d), sideHi = white ? Colour(0xfff4f5f7) : Colour(0xff3b3d42);
+    const Colour sideLo = white ? Colour(0xffa9acb1) : Colour(0xff0b0c0d), sideHi = (white ? Colour(0xfff4f5f7) : Colour(0xff40434a)).brighter(tone);
     auto sideCol = [&](float l) { return sideLo.interpolatedWith(sideHi, jlimit(0.0f, 1.0f, 0.42f + 0.5f * l)); };
     Path base;
     base.addPolygon(cb, 7, rb, rot);
@@ -178,7 +180,7 @@ void faceted(Graphics &g, Point<float> c, float R, float ang, bool white, int se
     Path top;
     top.addPolygon(ct, 7, rt, rot);
     top = top.createPathWithRoundedCorners(R * 0.10f);
-    const Colour tc = white ? Colour(0xffe6e7ea) : Colour(0xff25272b);
+    const Colour tc = (white ? Colour(0xffe6e7ea) : Colour(0xff25272b)).brighter(tone).withRotatedHue(tone * 0.15f);
     ColourGradient tg(tc.brighter(white ? 0.05f : 0.22f), ct.x - rt * 0.7f, ct.y - rt * 0.7f, tc.darker(0.12f), ct.x + rt * 0.8f, ct.y + rt * 0.8f, false);
     g.setGradientFill(tg);
     g.fillPath(top);
@@ -216,12 +218,60 @@ void faceted(Graphics &g, Point<float> c, float R, float ang, bool white, int se
             g.fillEllipse(Rectangle<float>(0.8f, 0.8f).withCentre(p));
         }
     }
-    /* the line over the top */
-    g.setColour(lineC.withAlpha(1.0f - 0.22f * wear));
+    /* the hands' marks on the top: a thumb's satin shine where it is gripped, a few hairline scratches catching the lamp,
+       grime settled into the top's edge */
+    {
+        Graphics::ScopedSaveState ws(g);
+        g.reduceClipRegion(top);
+        const float ta = rnd.nextFloat() * 2.0f * PI;
+        const auto tp = ct + dirOf(ta) * rt * (0.45f + 0.25f * rnd.nextFloat());
+        ColourGradient thumb(Colours::white.withAlpha((white ? 0.10f : 0.06f) + 0.16f * wear), tp.x, tp.y, Colours::white.withAlpha(0.0f), tp.x + rt * 0.55f, tp.y, true);
+        g.setGradientFill(thumb);
+        g.fillEllipse(Rectangle<float>(rt * 1.1f, rt * 0.8f).withCentre(tp));
+        const int nsc = 1 + (int)(4.0f * wear * rnd.nextFloat()) + rnd.nextInt(2);
+        for (int k = 0; k < nsc; k++) {
+            auto p0 = ct + Point<float>(rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f) * rt * 1.5f;
+            auto p1 = p0 + dirOf(rnd.nextFloat() * 2.0f * PI) * rt * (0.15f + 0.4f * rnd.nextFloat());
+            g.setColour((white ? Colour(0xff7a7d82) : Colours::white).withAlpha(0.07f + 0.12f * rnd.nextFloat()));
+            g.drawLine(Line<float>(p0, p1), 0.4f);
+        }
+        g.setColour(Colours::black.withAlpha(white ? 0.16f : 0.30f));   /* (the grime in the edge) */
+        g.strokePath(top, PathStrokeType(R * 0.05f));
+        g.setColour((white ? Colour(0xff8c8f93) : Colour(0xffb8b2a6)).withAlpha(0.10f + 0.12f * (1.0f - wear)));
+        g.strokePath(top, PathStrokeType(R * 0.02f), AffineTransform::translation(0.0f, R * 0.025f));
+    }
+    /* dust at its foot, where the side meets the panel, and a fingerprint's sheen on one of its facets */
+    {
+        const int nd = 4 + (int)(10.0f * (1.0f - wear));
+        for (int k = 0; k < nd; k++) {
+            const float a = PI * (0.15f + 0.85f * rnd.nextFloat());   /* (round the lower half, where it is seen) */
+            auto p = cb + dirOf(a) * rb * (0.98f + 0.08f * rnd.nextFloat());
+            g.setColour(Colour(0xffcfc8bb).withAlpha(0.18f + 0.3f * rnd.nextFloat()));
+            g.fillEllipse(Rectangle<float>(0.7f + 0.8f * rnd.nextFloat(), 0.7f).withCentre(p));
+        }
+        if (!white && wear > 0.3f) {
+            const int i = rnd.nextInt(7), j = (i + 1) % 7;
+            const auto m = (tv[i] + tv[j] + bv[i] + bv[j]) * 0.25f;
+            ColourGradient fp(Colours::white.withAlpha(0.05f + 0.07f * wear), m.x, m.y, Colours::white.withAlpha(0.0f), m.x + R * 0.3f, m.y, true);
+            g.setGradientFill(fp);
+            g.fillEllipse(Rectangle<float>(R * 0.6f, R * 0.45f).withCentre(m));
+        }
+    }
+    /* the line over the top, rubbed thin where the finger runs over it, chipped now and then */
+    g.setColour(lineC.withAlpha(1.0f - 0.3f * wear));
     Path ln;
     ln.startNewSubPath(ct + pd * (rt * 0.12f));
     ln.lineTo(ct + pd * (rt * apo - R * 0.02f));
     g.strokePath(ln, PathStrokeType(R * 0.14f, PathStrokeType::mitered, PathStrokeType::rounded));
+    if (wear > 0.5f && rnd.nextFloat() < wear) {   /* (one small chip, seldom two) */
+        const int chips = 1 + (rnd.nextFloat() < 0.25f ? 1 : 0);
+        for (int k = 0; k < chips; k++) {
+            const float t = 0.2f + 0.75f * rnd.nextFloat();
+            auto p = ct + pd * (rt * apo * t) + Point<float>(-pd.y, pd.x) * R * 0.05f * (rnd.nextFloat() - 0.5f);
+            g.setColour(tc.withAlpha(0.55f));
+            g.fillEllipse(Rectangle<float>(R * (0.04f + 0.04f * rnd.nextFloat()), R * 0.05f).withCentre(p));
+        }
+    }
 }
 
 void silver(Graphics &g, Point<float> c, float r, float ang, int seed)
@@ -542,7 +592,7 @@ void hairs(Graphics &g, Rectangle<float> area, const std::vector<Rectangle<float
     Random rnd(seed);
     for (int i = 0, tries = 0; i < n && tries < n * 20; tries++) {
         const Point<float> p0(area.getX() + rnd.nextFloat() * area.getWidth(), area.getY() + rnd.nextFloat() * area.getHeight());
-        const float len = 6.0f + 16.0f * rnd.nextFloat(), a = rnd.nextFloat() * 2.0f * PI;
+        const float len = 5.0f + 22.0f * rnd.nextFloat(), a = rnd.nextFloat() * 2.0f * PI;
         const Point<float> p3 = p0 + dirOf(a) * len;
         auto box = Rectangle<float>(p0, p3).expanded(4.0f);
         bool clear = true;
@@ -555,8 +605,145 @@ void hairs(Graphics &g, Rectangle<float> area, const std::vector<Rectangle<float
         Path h;
         h.startNewSubPath(p0);
         h.cubicTo(p0 + dirOf(a + 0.9f * (rnd.nextFloat() - 0.5f) * 2.0f) * len * 0.4f, p3 + dirOf(a + PI + (rnd.nextFloat() - 0.5f) * 1.6f) * len * 0.4f, p3);
-        g.setColour(Colour(0xffd8d4cc).withAlpha(0.10f + 0.14f * rnd.nextFloat()));
-        g.strokePath(h, PathStrokeType(0.35f + 0.3f * rnd.nextFloat()));
+        const bool dark = rnd.nextFloat() < 0.25f;   /* (most light fluff, some a dark hair) */
+        g.setColour((dark ? Colour(0xff17181a) : Colour(0xffe2ddd3)).withAlpha(dark ? 0.35f + 0.25f * rnd.nextFloat() : 0.22f + 0.22f * rnd.nextFloat()));
+        g.strokePath(h, PathStrokeType(0.4f + 0.35f * rnd.nextFloat(), PathStrokeType::curved, PathStrokeType::rounded));
+    }
+}
+
+namespace
+{
+/* where the lamp hangs, relative to the panel: up left, above the synth */
+Point<float> lampAt(Rectangle<float> panel) { return {panel.getX() + panel.getWidth() * 0.12f, panel.getY() - panel.getHeight() * 0.55f}; }
+} // namespace
+
+void lamp(Graphics &g, Rectangle<float> r)
+{
+    const auto L = lampAt(r);
+    /* its reflection in the paint: a broad soft pool up left, brightest a little in from the corner, no edge anywhere */
+    ColourGradient pool(Colours::white.withAlpha(0.075f), L.x + r.getWidth() * 0.08f, r.getY() + r.getHeight() * 0.08f,
+                        Colours::white.withAlpha(0.0f), L.x + r.getWidth() * 0.62f, r.getY() + r.getHeight() * 0.75f, true);
+    pool.addColour(0.25, Colours::white.withAlpha(0.05f));
+    pool.addColour(0.55, Colours::white.withAlpha(0.018f));
+    g.setGradientFill(pool);
+    g.fillRect(r);
+    /* a second, smaller glint where the lamp itself shows (the paint's satin) */
+    ColourGradient glint(Colours::white.withAlpha(0.045f), r.getX() + r.getWidth() * 0.2f, r.getY() + r.getHeight() * 0.05f,
+                         Colours::white.withAlpha(0.0f), r.getX() + r.getWidth() * 0.36f, r.getY() + r.getHeight() * 0.3f, true);
+    g.setGradientFill(glint);
+    g.fillRect(r);
+    /* away from it the panel falls into the room's dark: the bottom right corner */
+    ColourGradient off(Colours::black.withAlpha(0.0f), L.x, L.y, Colours::black.withAlpha(0.30f), r.getRight(), r.getBottom(), true);
+    off.addColour(0.55, Colours::black.withAlpha(0.0f));
+    off.addColour(0.8, Colours::black.withAlpha(0.12f));
+    g.setGradientFill(off);
+    g.fillRect(r);
+}
+
+namespace
+{
+/* three box blurs of the alpha (about a gaussian), radius r in pixels; the picture is a software one (pixel writes) */
+void blurAlpha(Image &im, int r)
+{
+    Image::BitmapData bd(im, Image::BitmapData::readWrite);
+    const int w = im.getWidth(), h = im.getHeight();
+    std::vector<float> a((size_t)(w * h)), t((size_t)(w * h));
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+            a[(size_t)(y * w + x)] = (float)bd.getPixelColour(x, y).getAlpha();
+    auto pass = [&](std::vector<float> &src, std::vector<float> &dst, bool horiz) {
+        const int n = horiz ? w : h, m = horiz ? h : w;
+        for (int j = 0; j < m; j++) {
+            float acc = 0.0f;
+            auto at = [&](int i) { i = jlimit(0, n - 1, i); return src[(size_t)(horiz ? j * w + i : i * w + j)]; };
+            for (int i = -r; i <= r; i++)
+                acc += at(i);
+            for (int i = 0; i < n; i++) {
+                dst[(size_t)(horiz ? j * w + i : i * w + j)] = acc / (float)(2 * r + 1);
+                acc += at(i + r + 1) - at(i - r);
+            }
+        }
+    };
+    for (int k = 0; k < 3; k++) {
+        pass(a, t, true);
+        pass(t, a, false);
+    }
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+            bd.setPixelColour(x, y, Colours::black.withAlpha((uint8)jlimit(0, 255, (int)std::lround(a[(size_t)(y * w + x)]))));
+}
+} // namespace
+
+void castShadows(Graphics &g, const std::vector<Caster> &parts, Rectangle<float> panel)
+{
+    const auto L = lampAt(panel);
+    /* near the foot: half size, little blur; the long reach: a quarter size, much blur */
+    const struct { float q, t0, t1, a0, a1; int blur; } maps[] = {{0.5f, 0.06f, 0.4f, 0.20f, 0.10f, 2}, {0.25f, 0.35f, 1.0f, 0.10f, 0.025f, 3}};
+    for (auto &mp : maps) {
+        const int iw = (int)std::ceil(panel.getWidth() * mp.q) + 2, ih = (int)std::ceil(panel.getHeight() * mp.q) + 2;
+        Image im(Image::ARGB, iw, ih, true, SoftwareImageType());
+        {
+            Graphics sg(im);
+            sg.addTransform(AffineTransform::translation(-panel.getX(), -panel.getY()).scaled(mp.q));
+            for (auto &c : parts) {
+                const auto b = c.foot.getBounds();
+                auto d = b.getCentre() - L;
+                const float dist = jmax(1.0f, d.getDistanceFromOrigin());
+                d = d / dist;
+                const float len = c.height * (0.8f + 1.0f * dist / panel.getWidth());
+                const int steps = 6;
+                for (int i = 0; i < steps; i++) {
+                    const float u = (float)i / (float)(steps - 1), t = mp.t0 + (mp.t1 - mp.t0) * u;
+                    const auto off = d * (len * t);
+                    const float grow = 1.0f + 0.22f * t;
+                    sg.setColour(Colours::black.withAlpha(mp.a0 + (mp.a1 - mp.a0) * u));
+                    sg.fillPath(c.foot, AffineTransform::scale(grow, grow, b.getCentreX(), b.getCentreY()).translated(off.x, off.y));
+                }
+            }
+        }
+        blurAlpha(im, mp.blur);
+        g.drawImage(im, Rectangle<float>(panel.getX(), panel.getY(), (float)iw / mp.q, (float)ih / mp.q), RectanglePlacement::stretchToFit);
+    }
+}
+
+void dust(Graphics &g, Rectangle<float> area, const std::vector<Rectangle<float>> &keepOut, int n, int seed)
+{
+    Random rnd(seed);
+    auto clear = [&](Point<float> p, float m) {
+        for (auto &k : keepOut)
+            if (k.expanded(m).contains(p))
+                return false;
+        return true;
+    };
+    auto speck = [&](Point<float> p, float sz, float a) {
+        const Colour c = rnd.nextFloat() < 0.75f ? Colour(0xffd9d3c6) : Colour(0xff8f8a80);
+        g.setColour(c.withAlpha(a));
+        g.fillEllipse(Rectangle<float>(sz, sz * (0.7f + 0.5f * rnd.nextFloat())).withCentre(p));
+    };
+    for (int i = 0, tries = 0; i < n && tries < n * 30; tries++) {
+        Point<float> p(area.getX() + rnd.nextFloat() * area.getWidth(), area.getY() + rnd.nextFloat() * area.getHeight());
+        /* dust settles low and along edges: thin it out up top and in open space */
+        const float low = (p.y - area.getY()) / area.getHeight();
+        bool nearEdge = false;
+        for (auto &k : keepOut)
+            if (k.expanded(7.0f).contains(p) && !k.expanded(1.5f).contains(p)) {
+                nearEdge = true;
+                break;
+            }
+        if (rnd.nextFloat() > 0.35f + 0.4f * low + (nearEdge ? 0.4f : 0.0f))
+            continue;
+        if (!clear(p, 1.5f))
+            continue;
+        i++;
+        if (rnd.nextFloat() < 0.12f) {   /* a little clump */
+            const int k = 3 + rnd.nextInt(5);
+            for (int j = 0; j < k; j++) {
+                auto q = p + Point<float>(rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f) * 5.0f;
+                if (clear(q, 1.0f))
+                    speck(q, 0.6f + 0.9f * rnd.nextFloat(), 0.25f + 0.3f * rnd.nextFloat());
+            }
+        } else
+            speck(p, 0.5f + (rnd.nextFloat() < 0.1f ? 1.4f : 0.7f) * rnd.nextFloat(), 0.18f + 0.4f * rnd.nextFloat());
     }
 }
 

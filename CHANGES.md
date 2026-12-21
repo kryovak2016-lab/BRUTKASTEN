@@ -1,6 +1,10 @@
 # Changes
 
 ## Unreleased
+- Panel: a lamp up left; its reflection in the paint and every knob and key casting a long soft shadow away from it
+- Panel: dust and fluff between the parts, more along the edges
+- Knobs: each with its own wear: a thumb's shine, hairline scratches, grime in the edge, dust at the foot, no two alike
+- Fix: a right click on MORPHEE no longer moves X/Y (it opens the host's menu only)
 
 ## 1.8
 - Four new factory sounds from the Discord by Da Bug: SP Deep Meridian, SP D-Tuned Bass, SP ARP Meridian, SP Solar Thread
