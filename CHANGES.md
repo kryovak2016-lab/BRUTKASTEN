@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.8
 - Four new factory sounds from the Discord by Da Bug: SP Deep Meridian, SP D-Tuned Bass, SP ARP Meridian, SP Solar Thread
 
 ## 1.7
