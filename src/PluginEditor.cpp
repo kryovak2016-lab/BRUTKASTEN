@@ -664,15 +664,23 @@ public:
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
+        if (e.mods.isPopupMenu())   /* (a right click is the host's menu: it moves nothing) */
+            return;
         pressed = true;
         for (int p : {P_MPH_X, P_MPH_Y, P_MPH_Z})   /* (the whole press one gesture each; Z until its ramp is down) */
             panel.proc.gestures.hold(panel.proc.param(p), true);
         set(e.position);
         startTimerHz(60);
     }
-    void mouseDrag(const juce::MouseEvent &e) override { set(e.position); }
+    void mouseDrag(const juce::MouseEvent &e) override
+    {
+        if (pressed)
+            set(e.position);
+    }
     void mouseUp(const juce::MouseEvent &) override
     {
+        if (!pressed)
+            return;
         pressed = false;
         for (int p : {P_MPH_X, P_MPH_Y})
             panel.proc.gestures.hold(panel.proc.param(p), false);
@@ -2211,6 +2219,41 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         printedLabels.push_back({r.reduced(2.0f, l.size * 0.25f), l.t});
     }
     pb::logo(g, Rectangle<float>(70, 778, 300, 56));   /* (the name, as the original prints its own) */
+    /* the lamp up left: its reflection in the paint, and every knob and key casting its soft shadow away from it */
+    {
+        Graphics::ScopedSaveState lampState(g);   /* (the shadows leave a faint colour set: the wood after them is drawn whole) */
+        const auto pan = Rectangle<float>(44, 0, (float)W - 108.0f, LIP);
+        pb::lamp(g, pan);
+        std::vector<pb::Caster> casters;
+        for (auto *c : getChildren()) {
+            if (!c->isVisible())
+                continue;
+            Path foot;
+            float h = 0.0f;
+            if (auto *k = dynamic_cast<Knob *>(c)) {
+                const auto b = k->getBounds().toFloat();
+                const float s = jmin(b.getWidth(), b.getHeight());
+                const bool spun = k->pstyle == 2 || k->pstyle == 3;
+                if (k->pstyle < 0)
+                    continue;
+                const float R = s * (k->pstyle == 2 ? 0.31f : k->pstyle == 3 ? 0.29f : 0.295f);
+                foot.addEllipse(Rectangle<float>(R * 2.0f, R * 2.0f).withCentre(b.getCentre() + Point<float>(R * 0.05f, R * 0.09f)));
+                h = R * (spun ? 0.75f : 1.15f);
+            } else if (auto *bt = dynamic_cast<Btn *>(c)) {
+                if (!(bt->roundK || bt->pstyle >= 0))
+                    continue;
+                const auto r = bt->cap() + bt->getPosition().toFloat();
+                if (bt->roundK)
+                    foot.addEllipse(r);
+                else
+                    foot.addRoundedRectangle(r, jmin(r.getHeight() * 0.22f, 3.0f));
+                h = jmin(r.getWidth(), r.getHeight()) * 0.45f;
+            } else
+                continue;
+            casters.push_back({foot, h});
+        }
+        pb::castShadows(g, casters, pan);
+    }
     /* the cheeks and the walnut lip, the maker's tag on it */
     p6p::drawWoodCheek(g, Rectangle<float>(0, 0, 44, (float)H), false, 11);
     p6p::drawWoodCheek(g, Rectangle<float>((float)W - 64.0f, 0, 64, (float)H), true, 23);
@@ -2234,7 +2277,18 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
     for (auto *c : getChildren())
         if (c->isVisible())
             keepOut.push_back(c->getBounds().toFloat());
-    pb::hairs(g, Rectangle<float>(50, 4, (float)W - 120.0f, LIP - 8.0f), keepOut, 26, 77);
+    {   /* dust between the parts: around a knob only outside the knob itself (it lies among the scale's ticks) */
+        std::vector<Rectangle<float>> tight;
+        for (auto *c : getChildren())
+            if (c->isVisible()) {
+                auto b = c->getBounds().toFloat();
+                if (auto *k = dynamic_cast<Knob *>(c); k != nullptr && k->pstyle >= 0 && k->pstyle != 3)
+                    b = b.withSizeKeepingCentre(jmin(b.getWidth(), b.getHeight()) * 0.72f, jmin(b.getWidth(), b.getHeight()) * 0.72f);
+                tight.push_back(b);
+            }
+        pb::dust(g, Rectangle<float>(48, 4, (float)W - 116.0f, LIP - 6.0f), tight, 600, 4711);
+    }
+    pb::hairs(g, Rectangle<float>(50, 4, (float)W - 120.0f, LIP - 8.0f), keepOut, 16, 77);
     rvart::wear(g, Rectangle<float>(44, 0, (float)W - 108.0f, LIP), 1.0f / jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor()), played, keepOut);
 }
 

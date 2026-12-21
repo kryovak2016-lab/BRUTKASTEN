@@ -46,6 +46,15 @@ void morphee(juce::Graphics &, juce::Rectangle<float> r, float x, float y, float
 /* dust fibres on the panel: n thin hairs in area, none over keepOut */
 void hairs(juce::Graphics &, juce::Rectangle<float> area, const std::vector<juce::Rectangle<float>> &keepOut, int n, int seed);
 /* walnut, its grain running along the longer side (MORPHEE's plate) */
+/* the lamp (a point up left of the synth): its soft reflection in the coat and the fall-off away from it, over the
+   whole panel under the parts */
+void lamp(juce::Graphics &, juce::Rectangle<float> panel);
+/* the parts' shadows on the panel, cast by the lamp: soft and long, each pointing away from it from where the part sits
+   (all in two small pictures blurred once: fast) */
+struct Caster { juce::Path foot; float height; };
+void castShadows(juce::Graphics &, const std::vector<Caster> &parts, juce::Rectangle<float> panel);
+/* dust: specks and little clumps between the parts, more along the edges of the fields and at the bottom */
+void dust(juce::Graphics &, juce::Rectangle<float> area, const std::vector<juce::Rectangle<float>> &keepOut, int n, int seed);
 void walnut(juce::Graphics &, juce::Rectangle<float> r, int seed);
 /* the small glyphs under the knobs: 0 saw, 1 triangle, 2 sum, 3 square, 4 sine, 5 ramp down, 6 random, 7 smooth */
 void glyph(juce::Graphics &, juce::Rectangle<float> r, int what, juce::Colour c);
