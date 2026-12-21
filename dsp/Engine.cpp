@@ -178,6 +178,10 @@ void Engine::setParam(int p, int v)
     morphNow = -1.0f;
     if (p == P_UNISON && old != prog.p[p])
         allOff();
+    if (p == P_ARP_RELATCH && old && !prog.p[p] && !holdOn && !susOn && arpLatched) {
+        arpLatched = false;                      /* (HOLD off: the latched notes go) */
+        arpRebuild();
+    }
 }
 void Engine::setVoices(int n)
 {
@@ -274,9 +278,9 @@ void Engine::key(int note, float vel, bool down)
             recHeld++;
         }
         if (P[P_ARP_ON] && !playing) {
-            if (P[P_ARP_RELATCH] && holdOn && !wasHeld)
-                arpLatched = false;              /* a new chord: the old one goes */
-            if (arpLatched && !wasHeld && !holdOn)
+            /* the panel's HOLD (P_ARP_RELATCH) latches the arp's notes; a new chord after all keys were up takes
+               their place. HOLD from the pedal or the phone without it adds to them instead */
+            if (!wasHeld && (!holdOn || P[P_ARP_RELATCH]))
                 arpLatched = false;
             arpRebuild();
             if (arpI < 0 && !(hostSync && hostPlaying)) {   /* the first note: at once, the clock from here */
@@ -310,7 +314,7 @@ void Engine::key(int note, float vel, bool down)
             stopNote(note);                     /* (a voice the key started before the program switched the arp on) */
             if (nKeys == 0)
                 stopNote(K_UNI);                /* (and the unison voices from before: with the arp on, its own notes play unison) */
-            if (holdOn || susOn) {
+            if (holdOn || susOn || P[P_ARP_RELATCH]) {
                 arpLatched = true;
                 return;
             }
@@ -607,7 +611,7 @@ void Engine::sustain(bool on)
                 releaseVoice(v);
                 v.sus = false;
             }
-        if (arpLatched) {
+        if (arpLatched && !P[P_ARP_RELATCH]) {   /* (the panel's HOLD keeps the arp's notes) */
             arpLatched = false;
             arpRebuild();
         }
