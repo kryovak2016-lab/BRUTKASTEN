@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Four new factory sounds from the Discord by Da Bug: SP Deep Meridian, SP D-Tuned Bass, SP ARP Meridian, SP Solar Thread
 
 ## 1.6
 - The matrix has its own MOD MATRIX tab now: a click on it zooms the matrix (the zoom no longer sat on the AMOUNT knob)
