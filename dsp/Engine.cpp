@@ -486,7 +486,7 @@ void Engine::startVoice(Voice &v, int k, int note, float vel, float det, bool re
     if (fresh) {
         v.smOk = false;
         v.e[0].v = v.e[1].v = v.e[2].v = v.e[3].v = 0.0f;
-        v.fs[0] = v.fs[1] = v.fs[2] = v.fs[3] = v.sfb = 0.0f;
+        v.fs[0] = v.fs[1] = v.fs[2] = v.fs[3] = v.sfb = v.sdc = 0.0f;
     }
 }
 
@@ -1284,9 +1284,17 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
         const float rL = clampf(cur[SM_LRES], 0.0f, 1.0f);   /* (the smoothing can land a hair under 0: pow/sqrt of it is NaN) */
         const float kL = 5.4f * std::pow(rL, 2.3f);
         const float rGain = 1.0f + 1.2f * std::pow(rL, 6.0f);   /* (measured: at full resonance it sings some 7 dB over the plain sound) */   /* (measured: little peak below 3/4, self-oscillation only at the top) */
-        const float drvL = 1.0f + 5.0f * cur[SM_DISTO] * cur[SM_DISTO];
-        const float dGain = fexp2(0.83f * std::pow(maxf(0.0f, cur[SM_DISTO]), 0.6f));   /* (measured: DISTO makes it some 3-4 dB louder, early in its travel) */
-        const float brute = cur[SM_BRUTE] * cur[SM_BRUTE] * 1.9f;
+        /* DISTO sits behind the ladder (measured: the overtones it adds are not filtered away): first more level, then
+           the clipping; the ceiling stays, so past the middle it gets denser, not louder */
+        const float dK = clampf(cur[SM_DISTO], 0.0f, 1.0f);
+        const float dA = 1.0f + 1.09f * std::pow(dK, 0.6f) + 1.8f * dK * dK * dK, dM = minf(1.0f, dK * 4.0f), dC = 1.9f * (1.0f - 0.74f * dK * dK), dB = -0.6f * dK, dB0 = softT(dB);
+        /* BRUTE FACTOR: the clipped output fed back into the input through a capacitor (no DC in the loop, or it latches
+           and the sound is gone), behind the VCA as on the hardware: the growl dies away with the note */
+        const float bK = clampf(cur[SM_BRUTE], 0.0f, 1.0f);
+        const float bFb = 0.8f * bK * bK * bK * clampf(ae, 0.0f, 1.0f), bM = minf(1.0f, bK * 4.0f);
+        const float bDr = 1.0f + 20.0f * bK * std::sqrt(bK), bBias = 0.35f * bK, bB0 = softT(bBias);
+        const float bMk = 1.0f / bDr + 0.6f * (1.0f - 1.0f / bDr);
+        const float bHp = 2.0f * PI * 14.0f / fos;
         const float metal = cur[SM_METAL], fm = cur[SM_FM] * cur[SM_FM] * 5.0f, subG = cur[SM_SUB];
         const float mode = cur[SM_SMODE], sp = cur[SM_SERPAR];
         const float sLv = 1.15f * (float)P[P_S_LEVEL] / 127.0f, lLv = 1.15f * (float)P[P_L_LEVEL] / 127.0f;
@@ -1325,7 +1333,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
             float inS = g1 * s1g + g2 * s2g + gn * sng, inL = g1 * l1g + g2 * l2g + gn * lng;
             /* the STEINER-PARKER: a 2-pole whose input stage is a pair of diodes; BRUTE FACTOR feeds its output back
                into its input through them - more growl, then a howl */
-            float x = inS + brute * softT(v.sfb * 1.2f);
+            float x = inS + bFb * v.sfb;
             x = softT(x * 0.9f) * 1.11f;
             float so = sO + cur[SM_FFM2] * o2 * 4.0f;
             float g = tanW(wk * minf(20.0f * fexp2(clampf(so, -1.0f, 10.4f)), fmax));
@@ -1339,10 +1347,17 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
                 v.s1 = std::copysign(5.0f + 3.0f * softT((std::fabs(v.s1) - 5.0f) / 3.0f), v.s1);
             float lp = vv2, bp = vv1, hp = x - sk * vv1 - vv2;
             float yS = mode < 0.5f ? lp + (hp - lp) * mode * 2.0f : hp + (bp * 1.4f - hp) * (mode - 0.5f) * 2.0f;
-            v.sfb = yS;
-            /* the LADDER: four one-poles (zero-delay), its loop solved, its input stage driven by DISTO; in SERIES the
+            if (bM > 0.0f) {
+                float d = (softT(yS * bDr + bBias) - bB0) * bMk;
+                v.sdc += (d - v.sdc) * bHp;
+                d -= v.sdc;
+                v.sfb = d;
+                yS += bM * (d - yS);
+            } else
+                v.sfb = v.sdc = 0.0f;
+            /* the LADDER: four one-poles (zero-delay), its loop solved, DISTO clipping what comes out; in SERIES the
                Steiner feeds it, in PARALLEL the two add up */
-            float xl = (inL + (1.0f - sp) * yS) * drvL * 0.5f;
+            float xl = (inL + (1.0f - sp) * yS) * 0.5f;
             float lo2 = lO + cur[SM_FFMN] * nc * 4.0f;
             float fc = clampf(20.0f * fexp2(lo2), 10.0f, fmax);
             float G0 = tanW(PI * fc / fos), G = G0 / (1.0f + G0);
@@ -1358,7 +1373,9 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
                 v.fs[st] = y + vs;
                 y0 = st == 0 ? softT(y * 1.15f) * (1.0f / 1.15f) : y;
             }
-            float yL = y0 * 2.0f / drvL * (1.0f + 0.35f * cur[SM_DISTO]) * dGain * (1.0f + (rGain - 1.0f) * clampf(9.5f - lc, 0.0f, 1.0f));
+            float yL = y0 * 2.0f * (1.0f + (rGain - 1.0f) * clampf(9.5f - lc, 0.0f, 1.0f));
+            if (dM > 0.0f)
+                yL += dM * (dC * (softT(yL * dA / dC + dB) - dB0) - yL);
             yos[q] = sp * yS * sLv + yL * lLv;
         }
         float y;
@@ -1387,6 +1404,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     v.s1 = flushDn(v.s1);
     v.s2 = flushDn(v.s2);
     v.sfb = flushDn(v.sfb);
+    v.sdc = flushDn(v.sdc);
     for (float &f : v.fs)
         f = flushDn(f);
     v.os1.flush();

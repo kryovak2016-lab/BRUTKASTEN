@@ -18,7 +18,7 @@ int main(int argc, char **argv)
     Program p;
     programInit(p);
     auto set = [&](int i, int v) { p.p[i] = (int16_t)v; if (bOf(i) >= 0) p.p[bOf(i)] = (int16_t)v; };
-    set(P_V1_TRISAW, 127); set(P_V1_SQUARE, 0); set(P_MX_V1, 127); set(P_MX_V2, 0); set(P_MX_N, 0); set(P_RT_V1, 127);
+    set(P_V1_TRISAW, 0); set(P_V1_SQUARE, 0); set(P_MX_V1, 127); set(P_MX_V2, 0); set(P_MX_N, 0); set(P_RT_V1, 127);
     set(P_L_CUT, (int)(c * 1023.0f + 0.5f)); set(P_L_RES, (int)(r * 127.0f + 0.5f)); set(P_L_DISTO, (int)(dr * 127.0f + 0.5f));
     set(P_L_ENV, (int)(fa * 127.0f + 0.5f)); set(P_FE_ATT, 0); set(P_FE_DEC, (int)(fd * 127.0f + 0.5f)); set(P_FE_SUS, (int)(fs * 127.0f + 0.5f));
     set(P_FE_VEL, 0); set(P_AE_VEL, 0); set(P_AE_ATT, 0); set(P_AE_SUS, 127); set(P_AE_REL, 10); set(P_KTRACK, 0);
