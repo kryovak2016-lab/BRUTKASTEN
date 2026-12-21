@@ -3,7 +3,6 @@
 ## Unreleased
 - Panel: a lamp up left; its reflection in the paint and every knob and key casting a long soft shadow away from it
 - Panel: dust and a little fluff between the parts, more along the edges
-- Panel and display: real reflections: the lamp's soft hot spot and the room's window, out of focus, in the satin paint and in the display's glass
 - Knobs: each with its own wear: a thumb's shine, hairline scratches, grime in the edge, dust at the foot, no two alike
 - Fix: a right click on MORPHEE no longer moves X/Y (it opens the host's menu only)
 

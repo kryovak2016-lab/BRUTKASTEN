@@ -55,9 +55,6 @@ struct Caster { juce::Path foot; float height; };
 void castShadows(juce::Graphics &, const std::vector<Caster> &parts, juce::Rectangle<float> panel);
 /* dust: specks and little clumps between the parts, more along the edges of the fields and at the bottom */
 void dust(juce::Graphics &, juce::Rectangle<float> area, const std::vector<juce::Rectangle<float>> &keepOut, int n, int seed);
-/* a shape out of focus (no edge anywhere); the room's window as a glossy surface shows it */
-void softShape(juce::Graphics &, const juce::Path &shape, juce::Colour c, float alpha, float soft, int steps = 10);
-juce::Path windowPanes(juce::Rectangle<float> r, float shear);
 void walnut(juce::Graphics &, juce::Rectangle<float> r, int seed);
 /* the small glyphs under the knobs: 0 saw, 1 triangle, 2 sum, 3 square, 4 sine, 5 ramp down, 6 random, 7 smooth */
 void glyph(juce::Graphics &, juce::Rectangle<float> r, int what, juce::Colour c);
