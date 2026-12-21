@@ -212,5 +212,38 @@ int main()
         check(ok && rms(r.L, 4800, 24000) > 0.003f, "Steiner LP / HP / BP and the Ladder each sound");
     }
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
+    {   /* BRUTE FACTOR and DISTO distort: new overtones above a nearly closed filter, and never a choked sound */
+        auto shot = [](int id, int v, bool steiner) {
+            Program p;
+            programInit(p);
+            auto set = [&](int i, int x) { p.p[i] = (int16_t)x; if (bOf(i) >= 0) p.p[bOf(i)] = (int16_t)x; };
+            set(P_V1_TRISAW, 0); set(P_V1_SQUARE, 0); set(P_MX_V1, 127); set(P_MX_V2, 0); set(P_MX_N, 0);
+            set(P_RT_V1, steiner ? 0 : 127); set(P_S_CUT, 450); set(P_S_RES, 0); set(P_S_MODE, 0); set(P_L_CUT, 512); set(P_L_RES, 0);
+            set(P_S_ENV, 64); set(P_L_ENV, 64); set(P_AE_ATT, 0); set(P_AE_SUS, 127); set(P_KTRACK, 0);
+            set(P_MOD_MIX, 0); set(P_DLY_MIX, 0); set(P_REV_MIX, 0); set(P_STEREO, 0);
+            for (int m = 0; m < NMAT; m++) { set(P_MAT_S + m, MS_OFF); set(P_MAT_D + m, MD_OFF); }
+            set(id, v);
+            return play(p, {60}, 1.0f, 1.2f);
+        };
+        auto high = [](const Run &r) {   /* the energy above some 1.5 kHz: a steep high pass, then the level */
+            float z[4] = {}, k = 1.0f - std::exp(-6.2832f * 1500.0f / 48000.0f);
+            std::vector<float> o(r.L.size());
+            for (size_t i = 0; i < o.size(); i++) {
+                float x = r.L[i];
+                for (float &q : z) { q += (x - q) * k; x -= q; }
+                o[i] = x;
+            }
+            return rms(o, 14400, 43200);
+        };
+        for (int f = 0; f < 2; f++) {
+            const int id = f ? P_L_DISTO : P_S_BRUTE;
+            Run a = shot(id, 0, !f), m = shot(id, 90, !f), z = shot(id, 127, !f);
+            std::printf("      %s: level %.4f %.4f %.4f, highs %.6f %.6f %.6f\n", f ? "DISTO" : "BRUTE", rms(a.L, 14400, 43200), rms(m.L, 14400, 43200),
+                        rms(z.L, 14400, 43200), high(a), high(m), high(z));
+            check(rms(m.L, 14400, 43200) > rms(a.L, 14400, 43200) && rms(z.L, 14400, 43200) > rms(a.L, 14400, 43200), "BRUTE / DISTO never choke the sound");
+            check(high(z) > 4.0f * high(a), "BRUTE / DISTO add overtones");
+            check(z.finite && z.peak < 0.72f, "BRUTE / DISTO at full: finite, under -3 dBFS");
+        }
+    }
     return fails ? 1 : 0;
 }

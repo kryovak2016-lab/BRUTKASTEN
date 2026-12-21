@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+- BRUTE FACTOR rebuilt: real dirt and growl now, wild near the top; turned all the way up it no longer chokes the sound
+- DISTO rebuilt after recordings of the real synth: it adds overtones behind the ladder instead of making it duller
 
 ## 1.9
 - Panel: a lamp up left; its reflection in the paint and every knob and key casting a long soft shadow away from it

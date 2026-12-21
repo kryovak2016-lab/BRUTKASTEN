@@ -131,7 +131,7 @@ private:
         float flip = 1.0f;
         Env e[4];                                /* VCF, VCA, (a gate), MOD */
         float fs[4] = {};                        /* the ladder's four stages */
-        float sfb = 0.0f, nzLo = 0.0f, nzHi = 0.0f, prnd = 0.0f;   /* Brute Factor's loop, the noise's colour, the note's random */
+        float sfb = 0.0f, sdc = 0.0f, nzLo = 0.0f, nzHi = 0.0f, prnd = 0.0f;   /* Brute Factor's loop, the noise's colour, the note's random */
         float lph = 0.0f;
         float s1 = 0.0f, s2 = 0.0f;              /* the SVF's two states */
         HalfBand os1, os2;
