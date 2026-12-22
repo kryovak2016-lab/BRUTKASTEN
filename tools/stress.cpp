@@ -106,7 +106,7 @@ int main(int argc, char **argv)
             auto routes = [&] { int n = 0; for (int i = 0; i < f5::NMAT; i++) n += proc.value(f5::P_MAT_S + i) != f5::MS_OFF && proc.value(f5::P_MAT_D + i) != f5::MD_OFF; return n; };
             auto src = juce::Desktop::getInstance().getMainMouseSource();
             auto click = [&](int r, int c, bool right, float dx = 0.0f) {
-                auto at = juce::Point<float>(924 + (float)(r / 6) * (58 + 8 * 21 + 8) + 58 + 21 * ((float)c + 0.5f) + dx, 710 + 19 * ((float)(r % 6) + 0.5f)) - grid->getPosition().toFloat();
+                auto at = juce::Point<float>(924 + (float)(r / 6) * (74 + 8 * 19 + 8) + 74 + 19 * ((float)c + 0.5f) + dx, 710 + 19 * ((float)(r % 6) + 0.5f)) - grid->getPosition().toFloat();
                 auto mods = juce::ModifierKeys(right ? juce::ModifierKeys::rightButtonModifier : juce::ModifierKeys::leftButtonModifier);
                 auto t = juce::Time::getCurrentTime();
                 juce::MouseEvent ev(src, at, mods, 0.0f, 0, 0, 0, 0, grid, grid, t, at, t, 1, false);
@@ -117,13 +117,13 @@ int main(int argc, char **argv)
             const int r0 = routes();
             click(2, 3, false);        ok = ok && routes() == r0 + 1;
             click(2, 3, false);        ok = ok && routes() == r0;
-            click(2, 3, false, 9.0f);  ok = ok && routes() == r0 + 1;   /* (9 px off the middle: still that pad) */
+            click(2, 3, false, 8.0f);  ok = ok && routes() == r0 + 1;   /* (8 px off the middle: still that pad) */
             click(7, 5, false);        ok = ok && routes() == r0 + 2;
             click(2, 3, false);        ok = ok && routes() == r0 + 2;   /* (picked, not out) */
             click(7, 5, true);         ok = ok && routes() == r0 + 1;   /* (right click: out) */
             click(9, 1, true);         ok = ok && routes() == r0 + 1;   /* (right click on a dark pad: nothing) */
             {   /* rapid left clicks (each one a "double click" to the system): on, off, on, off - every click counts */
-                auto at = juce::Point<float>(924 + 58 + 21 * 4.5f, 710 + 19 * 4.5f) - grid->getPosition().toFloat();
+                auto at = juce::Point<float>(924 + 74 + 19 * 4.5f, 710 + 19 * 4.5f) - grid->getPosition().toFloat();
                 auto mods = juce::ModifierKeys(juce::ModifierKeys::leftButtonModifier);
                 const int r1 = routes();
                 for (int k = 0; k < 4; k++) {
@@ -181,6 +181,57 @@ int main(int argc, char **argv)
             std::puts("audit done");
             std::fflush(stdout);
             std::_Exit(0);   /* (a check only: no orderly teardown needed) */
+        }
+        if (std::getenv("DRAG")) {   /* every control of the panel and of STUDIO dragged to its ends, wheeled and double-clicked, the
+                                        tooltip asked, while it plays with DELAY and REVERB up (a report: raised both, it crashed) */
+            auto src = juce::Desktop::getInstance().getMainMouseSource();
+            auto left = juce::ModifierKeys(juce::ModifierKeys::leftButtonModifier);
+            for (int round = 0; round < 3; round++)
+                for (int view = 0; view < 2; view++) {
+                    for (auto *c : ed->getChildren()) {
+                        const bool st = juce::String(typeid(*c).name()).contains("StudioView");
+                        c->setVisible(st == (view == 1));
+                    }
+                    std::vector<juce::Component::SafePointer<juce::Component>> all;
+                    std::function<void(juce::Component &)> gather = [&](juce::Component &c) { for (auto *k : c.getChildren()) { all.push_back(k); gather(*k); } };
+                    gather(*ed);
+                    int n = 0;
+                    for (auto &sp : all) {
+                        auto *k = sp.getComponent();
+                        if (k == nullptr || !visibleIn(*k, *ed)) continue;
+                        const juce::String nm = typeid(*k).name();
+                        if (!(nm.contains("Knob") || nm.contains("Fader") || nm.contains("Wheel") || nm.contains("Ribbon") || nm.contains("Morphee") || nm.contains("Slider") || nm.contains("Oled"))) continue;
+                        proc.setValue(f5::P_DLY_TYPE, (n + round) % 3);
+                        proc.setValue(f5::P_REV_TYPE, (n / 3 + round) % 3);
+                        auto mid = k->getLocalBounds().getCentre().toFloat();
+                        auto t = juce::Time::getCurrentTime();
+                        auto at = [&](float dx, float dy, int clicks) { return juce::MouseEvent(src, mid + juce::Point<float>(dx, dy), left, 0.0f, 0, 0, 0, 0, k, k, t, mid, t, clicks, true); };
+                        if (auto *tc = dynamic_cast<juce::TooltipClient *>(k)) tc->getTooltip();
+                        k->mouseEnter(at(0, 0, 0));
+                        k->mouseMove(at(1, 1, 0));
+                        k->mouseDown(at(0, 0, 1));
+                        for (int d : {-20, -120, -400, 100, 400, -300}) {
+                            if (sp == nullptr) break;
+                            k->mouseDrag(at((float)d * 0.3f, (float)d, 1));
+                            juce::MessageManager::getInstance()->runDispatchLoopUntil(4);
+                            juce::Image im(juce::Image::RGB, ed->getWidth() / 3, ed->getHeight() / 3, true, juce::SoftwareImageType());
+                            juce::Graphics g(im);
+                            g.addTransform(juce::AffineTransform::scale(1.0f / 3.0f));
+                            if (d == 400) ed->paintEntireComponent(g, true);
+                        }
+                        if (sp == nullptr) continue;
+                        k->mouseUp(at(0, 0, 1));
+                        juce::MouseWheelDetails w{0.0f, 0.5f, false, false, false};
+                        for (int q = 0; q < 5; q++) k->mouseWheelMove(at(0, 0, 0), w);
+                        k->mouseDoubleClick(at(0, 0, 2));
+                        k->mouseExit(at(0, 0, 0));
+                        proc.setValue(f5::P_DLY_MIX, 127);
+                        proc.setValue(f5::P_REV_MIX, 127);
+                        n++;
+                    }
+                    std::printf("round %d view %d: %d controls dragged\n", round, view, n);
+                    std::fflush(stdout);
+                }
         }
         if (std::getenv("REALWIN")) {   /* (a real window, painted by the system: on a Mac, CoreGraphics) */
             ed->addToDesktop(juce::ComponentPeer::windowHasTitleBar);
