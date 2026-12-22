@@ -749,12 +749,21 @@ public:
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
+        right = hostMenu(*this, e, panel.proc.param(P_RIBBON));
+        if (right)
+            return;
         panel.proc.gestures.hold(panel.proc.param(P_RIBBON), true);   /* (touch to let go: one gesture) */
         set(e.position.x);
     }
-    void mouseDrag(const juce::MouseEvent &e) override { set(e.position.x); }
+    void mouseDrag(const juce::MouseEvent &e) override
+    {
+        if (!right)
+            set(e.position.x);
+    }
     void mouseUp(const juce::MouseEvent &) override
     {
+        if (std::exchange(right, false))
+            return;
         panel.proc.setValue(P_RIBBON, 64);   /* (let go: back to the middle) */
         panel.proc.gestures.hold(panel.proc.param(P_RIBBON), false);
     }
@@ -767,6 +776,7 @@ private:
         panel.touch(P_RIBBON);
     }
     Panel &panel;
+    bool right = false;
     int shown = -1;
 };
 
