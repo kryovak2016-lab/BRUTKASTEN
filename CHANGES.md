@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 2.3
 - Fix: right click on the ribbon opens the MIDI learn / DAW menu instead of bending. <!-- no-announce -->
 
 ## 2.2
