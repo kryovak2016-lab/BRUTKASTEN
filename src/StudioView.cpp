@@ -369,9 +369,9 @@ public:
         auto r = area().reduced(10.0f, 12.0f);
         float seg = r.getWidth() / 4.4f;
         auto t = [&](int p) { return (float)proc.value(p) / 127.0f * seg; };
-        float sus = r.getBottom() - r.getHeight() * (float)proc.value(ps) / 127.0f;
-        juce::Point<float> p0(r.getX(), r.getBottom()), p1(p0.x + t(pa) + 2, r.getY()), p2(p1.x + t(pd) + 2, sus), p3(p2.x + seg * 0.7f, sus),
-            p4(p3.x + t(pr) + 2, r.getBottom());
+        float sus = r.getBottom() - r.getHeight() * (float)proc.value(sd(ps)) / 127.0f;
+        juce::Point<float> p0(r.getX(), r.getBottom()), p1(p0.x + t(sd(pa)) + 2, r.getY()), p2(p1.x + t(sd(pd)) + 2, sus), p3(p2.x + seg * 0.7f, sus),
+            p4(p3.x + t(sd(pr)) + 2, r.getBottom());
         return {p0, p1, p2, p3, p4};
     }
     void paint(juce::Graphics &g) override
@@ -403,10 +403,10 @@ public:
     }
     void poll() override
     {
-        int s = proc.value(pa) * 7 + proc.value(pd) * 131 + proc.value(ps) * 1777 + proc.value(pr) * 31337;
+        int s = proc.value(sd(pa)) * 7 + proc.value(sd(pd)) * 131 + proc.value(sd(ps)) * 1777 + proc.value(sd(pr)) * 31337;
         if (s != sum) { sum = s; repaint(); }
     }
-    swtd::Found tip() override { swtd::Found f; int p = hot == 1 ? pa : hot == 2 ? pd : hot == 4 ? pr : hot == 3 ? ps : -1; f.param = p >= 0 ? proc.param(p) : nullptr; f.label = "Envelope"; return f; }
+    swtd::Found tip() override { swtd::Found f; int p = hot == 1 ? sd(pa) : hot == 2 ? sd(pd) : hot == 4 ? sd(pr) : hot == 3 ? sd(ps) : -1; f.param = p >= 0 ? proc.param(p) : nullptr; f.label = "Envelope"; return f; }
     void mouseMove(const juce::MouseEvent &e) override
     {
         auto P = pts();
@@ -419,14 +419,14 @@ public:
     void mouseDown(const juce::MouseEvent &e) override
     {
         mouseMove(e);
-        int p = hot == 1 ? pa : hot == 2 ? pd : hot == 3 ? ps : hot == 4 ? pr : -1;
+        int p = hot == 1 ? sd(pa) : hot == 2 ? sd(pd) : hot == 3 ? sd(ps) : hot == 4 ? sd(pr) : -1;
         if (hostMenu(*this, e, p >= 0 ? proc.param(p) : nullptr) || hot < 0) return;
         grab = hot;
-        startT = proc.value(hot == 2 ? pd : hot == 4 ? pr : pa);
-        startS = proc.value(ps);
+        startT = proc.value(hot == 2 ? sd(pd) : hot == 4 ? sd(pr) : sd(pa));
+        startS = proc.value(sd(ps));
         edits.clear();
-        edits.push_back(std::make_unique<Edit>(proc.param(grab == 2 ? pd : grab == 4 ? pr : grab == 1 ? pa : ps)));
-        if (grab == 2) edits.push_back(std::make_unique<Edit>(proc.param(ps)));
+        edits.push_back(std::make_unique<Edit>(proc.param(grab == 2 ? sd(pd) : grab == 4 ? sd(pr) : grab == 1 ? sd(pa) : sd(ps))));
+        if (grab == 2) edits.push_back(std::make_unique<Edit>(proc.param(sd(ps))));
     }
     void mouseDrag(const juce::MouseEvent &e) override
     {
@@ -434,16 +434,19 @@ public:
         float seg = (area().getWidth() - 20.0f) / 4.4f;
         int dt = (int)std::lround((float)e.getDistanceFromDragStartX() / seg * 127.0f);
         int ds = (int)std::lround(-(float)e.getDistanceFromDragStartY() / (area().getHeight() - 24.0f) * 127.0f);
-        if (grab == 1) setI(proc.param(pa), startT + dt);
-        if (grab == 2) { setI(proc.param(pd), startT + dt); setI(proc.param(ps), startS + ds); }
-        if (grab == 3) setI(proc.param(ps), startS + ds);
-        if (grab == 4) setI(proc.param(pr), startT + dt);
+        if (grab == 1) setI(proc.param(sd(pa)), startT + dt);
+        if (grab == 2) { setI(proc.param(sd(pd)), startT + dt); setI(proc.param(sd(ps)), startS + ds); }
+        if (grab == 3) setI(proc.param(sd(ps)), startS + ds);
+        if (grab == 4) setI(proc.param(sd(pr)), startT + dt);
     }
     void mouseUp(const juce::MouseEvent &) override { grab = -1; edits.clear(); }
 
 private:
     BrkProcessor &proc;
     int pa, pd, ps, pr;
+public:
+    std::function<int(int)> sd = [](int p) { return p; };   // the side EDIT A / EDIT B shows, asked at every look
+private:
     Colour colour;
     int sum = -1, hot = -1, grab = -1, startT = 0, startS = 0;
     std::vector<std::unique_ptr<Edit>> edits;
@@ -465,16 +468,16 @@ public:
         litBox(g, r, colour, false, false);
         auto in = r.reduced(8.0f, 10.0f);
         for (float hz : {100.0f, 1000.0f, 10000.0f}) { g.setColour(colour.withAlpha(0.07f)); g.fillRect(xOf(hz, in), in.getY(), 1.0f, in.getHeight()); }
-        const float fc = 20.0f * std::exp2((float)proc.value(pc) * 10.0f / 1023.0f), res = (float)proc.value(pe) / 127.0f;
-        const float k = 2.0f - 1.94f * std::sqrt(res), md = pm >= 0 ? (float)proc.value(pm) / 127.0f : 0.0f;
-        const bool bp = pm >= 0 && md > 0.75f;
-        const float lw = pm >= 0 ? juce::jlimit(0.0f, 1.0f, 1.0f - 2.0f * md) : 1.0f, hw = pm >= 0 ? juce::jlimit(0.0f, 1.0f, md < 0.5f ? 2.0f * md : 2.0f - 2.0f * md) : 0.0f;
+        const float fc = 20.0f * std::exp2((float)proc.value(sd(pc)) * 10.0f / 1023.0f), res = (float)proc.value(sd(pe)) / 127.0f;
+        const float k = 2.0f - 1.94f * std::sqrt(res), md = sd(pm) >= 0 ? (float)proc.value(sd(pm)) / 127.0f : 0.0f;
+        const bool bp = sd(pm) >= 0 && md > 0.75f;
+        const float lw = sd(pm) >= 0 ? juce::jlimit(0.0f, 1.0f, 1.0f - 2.0f * md) : 1.0f, hw = sd(pm) >= 0 ? juce::jlimit(0.0f, 1.0f, md < 0.5f ? 2.0f * md : 2.0f - 2.0f * md) : 0.0f;
         juce::Path line;
         for (int i = 0; i <= 200; i++) {
             float x = in.getX() + in.getWidth() * (float)i / 200.0f, hz = 20.0f * std::exp2(10.0f * (float)i / 200.0f);
             float w = hz / fc, re = 1.0f - w * w, im = k * w, den = re * re + im * im + 1e-9f;
             float nr = bp ? 0.0f : lw - hw * w * w, ni = bp ? k * w * 1.5f * (0.55f + 0.45f * k) : 0.0f;
-            float db = juce::jlimit(-58.0f, 24.0f, (pm >= 0 ? 1.0f : 2.0f) * 20.0f * std::log10(std::sqrt((nr * nr + ni * ni) / den) + 1e-6f));   /* (four poles: twice the slope) */
+            float db = juce::jlimit(-58.0f, 24.0f, (sd(pm) >= 0 ? 1.0f : 2.0f) * 20.0f * std::log10(std::sqrt((nr * nr + ni * ni) / den) + 1e-6f));   /* (four poles: twice the slope) */
             float y = juce::jmin(dbY(db, in), in.getBottom());
             if (!i) line.startNewSubPath(x, y); else line.lineTo(x, y);
         }
@@ -486,20 +489,20 @@ public:
         for (float hz : {100.0f, 1000.0f, 10000.0f})
             dotText(g, hz < 1000 ? "100" : hz < 10000 ? "1K" : "10K", juce::Rectangle<float>(xOf(hz, in) - 20, in.getBottom() - 11, 40, 10), 8.0f, colour,
                     juce::Justification::centred, false);
-        juce::String mode = pm < 0 ? "LADDER: LOW PASS 24 dB" : md < 0.25f ? "STEINER: LOW PASS 12 dB" : md < 0.75f ? "STEINER: HIGH PASS 12 dB" : "STEINER: BAND PASS 12 dB";
+        juce::String mode = sd(pm) < 0 ? "LADDER: LOW PASS 24 dB" : md < 0.25f ? "STEINER: LOW PASS 12 dB" : md < 0.75f ? "STEINER: HIGH PASS 12 dB" : "STEINER: BAND PASS 12 dB";
         dotText(g, mode, in.removeFromTop(12).removeFromRight(150), 9.0f, colour, juce::Justification::centredRight);
     }
     juce::Point<float> handle(juce::Rectangle<float> in) const
     {
-        return {juce::jlimit(in.getX(), in.getRight(), xOf(20.0f * std::exp2((float)proc.value(pc) * 10.0f / 1023.0f), in)),
-                in.getY() + in.getHeight() * (0.62f - 0.5f * (float)proc.value(pe) / 127.0f)};
+        return {juce::jlimit(in.getX(), in.getRight(), xOf(20.0f * std::exp2((float)proc.value(sd(pc)) * 10.0f / 1023.0f), in)),
+                in.getY() + in.getHeight() * (0.62f - 0.5f * (float)proc.value(sd(pe)) / 127.0f)};
     }
     void poll() override
     {
-        int s = proc.value(pc) + proc.value(pe) * 1100 + (pm >= 0 ? proc.value(pm) : 0) * 151111;
+        int s = proc.value(sd(pc)) + proc.value(sd(pe)) * 1100 + (sd(pm) >= 0 ? proc.value(sd(pm)) : 0) * 151111;
         if (s != sum) { sum = s; repaint(); }
     }
-    swtd::Found tip() override { swtd::Found f; f.param = proc.param(pc); f.label = "Cutoff"; return f; }
+    swtd::Found tip() override { swtd::Found f; f.param = proc.param(sd(pc)); f.label = "Cutoff"; return f; }
     void mouseMove(const juce::MouseEvent &e) override
     {
         bool h = handle(getLocalBounds().toFloat().reduced(9.0f, 11.0f)).getDistanceFrom(e.position) < 14;
@@ -507,22 +510,25 @@ public:
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
-        if (hostMenu(*this, e, proc.param(pc))) return;
-        sf = proc.value(pc); sr = proc.value(pe);
-        e1 = std::make_unique<Edit>(proc.param(pc)); e2 = std::make_unique<Edit>(proc.param(pe));
+        if (hostMenu(*this, e, proc.param(sd(pc)))) return;
+        sf = proc.value(sd(pc)); sr = proc.value(sd(pe));
+        e1 = std::make_unique<Edit>(proc.param(sd(pc))); e2 = std::make_unique<Edit>(proc.param(sd(pe)));
     }
     void mouseDrag(const juce::MouseEvent &e) override
     {
         if (!e1) return;
         float w = (float)getWidth() - 18.0f;
-        setI(proc.param(pc), sf + (int)std::lround((float)e.getDistanceFromDragStartX() / w * 1023.0f));
-        setI(proc.param(pe), sr + (int)std::lround(-(float)e.getDistanceFromDragStartY() / ((float)getHeight() * 0.5f) * 127.0f));
+        setI(proc.param(sd(pc)), sf + (int)std::lround((float)e.getDistanceFromDragStartX() / w * 1023.0f));
+        setI(proc.param(sd(pe)), sr + (int)std::lround(-(float)e.getDistanceFromDragStartY() / ((float)getHeight() * 0.5f) * 127.0f));
     }
     void mouseUp(const juce::MouseEvent &) override { e1.reset(); e2.reset(); }
     void mouseExit(const juce::MouseEvent &) override { hot = false; repaint(); }
 
 private:
     int pc = 0, pe = 0, pm = -1;
+public:
+    std::function<int(int)> sd = [](int p) { return p; };
+private:
     BrkProcessor &proc;
     Colour colour;
     int sum = -1, sf = 0, sr = 0;
@@ -809,7 +815,7 @@ void StudioView::build()
     {
         float x = 958;
         card(x, Y1, 520, H1, "03", "STEINER-PARKER", CY);
-        add<FilterGraph>(proc, P_S_CUT, P_S_RES, P_S_MODE, CY)->setBounds((int)x + 12, (int)Y1 + 32, 496, 120);
+        { auto *fg = add<FilterGraph>(proc, P_S_CUT, P_S_RES, P_S_MODE, CY); fg->sd = [this](int q) { return panel.side(q); }; fg->setBounds((int)x + 12, (int)Y1 + 32, 496, 120); }
         const int k[5] = {P_S_CUT, P_S_RES, P_S_BRUTE, P_S_MODE, P_S_ENV};
         const char *n[5] = {"CUTOFF", "RESO", "BRUTE", "LP>HP>BP", "ENV AMT"};
         for (int i = 0; i < 5; i++)
@@ -823,7 +829,7 @@ void StudioView::build()
     {
         float x = 1488;
         card(x, Y1, 514, H1, "04", "LADDER", CY);
-        add<FilterGraph>(proc, P_L_CUT, P_L_RES, -1, CY)->setBounds((int)x + 12, (int)Y1 + 32, 490, 120);
+        { auto *fg = add<FilterGraph>(proc, P_L_CUT, P_L_RES, -1, CY); fg->sd = [this](int q) { return panel.side(q); }; fg->setBounds((int)x + 12, (int)Y1 + 32, 490, 120); }
         const int k[5] = {P_L_CUT, P_L_RES, P_L_DISTO, P_L_ENV, P_FFM_N};
         const char *n[5] = {"CUTOFF", "RESO", "DISTO", "ENV AMT", "NOISE FM"};
         for (int i = 0; i < 5; i++)
@@ -839,8 +845,9 @@ void StudioView::build()
         const int a[3] = {P_FE_ATT, P_AE_ATT, P_ME_ATT}, v[3] = {P_FE_VEL, P_AE_VEL, P_ME_DLY};
         const char *vn[3] = {"VCF VEL", "VCA VEL", "DELAY"};
         for (int e = 0; e < 3; e++) {
-            add<EnvGraph>(proc, panel.side(a[e]), panel.side(a[e] + 1), panel.side(a[e] + 2), panel.side(a[e] + 3), AM)
-                ->setBounds((int)x + 12 + 328 * e, (int)Y2 + 32, 316, 150);
+            auto *eg = add<EnvGraph>(proc, a[e], a[e] + 1, a[e] + 2, a[e] + 3, AM);
+            eg->sd = [this](int p) { return panel.side(p); };
+            eg->setBounds((int)x + 12 + 328 * e, (int)Y2 + 32, 316, 150);
             for (int i = 0; i < 4; i++)
                 knob(x + 12 + 328.0f * (float)e + 62.0f * (float)i, Y2 + 192, a[e] + i, i == 0 ? "A" : i == 1 ? "D" : i == 2 ? "S" : "R", AM, 28.0f);
             knob(x + 12 + 328.0f * (float)e + 248.0f, Y2 + 192, v[e], vn[e], AM, 28.0f);

@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- STUDIO: the envelope and filter pictures follow the knobs again after EDIT B (they kept showing side A).
 
 ## 2.4
 - Fix: the echo no longer chirps when its TIME is thrown from one end to the other, and the first echo after a program change is in tune at once. <!-- no-announce -->
