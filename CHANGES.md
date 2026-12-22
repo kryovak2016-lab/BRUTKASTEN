@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Fix: the echo no longer chirps when its TIME is thrown from one end to the other, and the first echo after a program change is in tune at once. <!-- no-announce -->
 
 ## 2.3
 - Fix: right click on the ribbon opens the MIDI learn / DAW menu instead of bending. <!-- no-announce -->
