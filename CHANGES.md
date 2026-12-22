@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- MOD MATRIX: the row names are much bigger and readable at the normal size
 
 ## 2.0
 - BRUTE FACTOR rebuilt: real dirt and growl now, wild near the top; turned all the way up it no longer chokes the sound

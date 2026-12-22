@@ -18,7 +18,7 @@ using Panel = BrkPanel;
 namespace L
 {
 /* the matrix (placed): two blocks of six rows side by side, A-F and G-L */
-constexpr float MX0 = 924, MY0 = 710, LABW = 58, PITCH = 21, HALFW = LABW + 8 * PITCH, MGAP = 8, RP = 19;
+constexpr float MX0 = 924, MY0 = 710, LABW = 74, PITCH = 19, HALFW = LABW + 8 * PITCH, MGAP = 8, RP = 19;
 inline juce::Point<float> padCentre(int r, int c)
 {
     return {MX0 + (float)(r / 6) * (HALFW + MGAP) + LABW + PITCH * ((float)c + 0.5f), MY0 + RP * ((float)(r % 6) + 0.5f)};
@@ -838,7 +838,7 @@ public:
     explicit MatrixGrid(Panel &pn) : panel(pn) {}
     juce::Rectangle<float> padAt(int r, int c) const
     {
-        return juce::Rectangle<float>(18.0f, 14.0f).withCentre(L::padCentre(r, c) - getPosition().toFloat());
+        return juce::Rectangle<float>(16.0f, 14.0f).withCentre(L::padCentre(r, c) - getPosition().toFloat());
     }
     int slotOf(int r, int c) const
     {
@@ -2179,10 +2179,11 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         for (int i = 0; i < 12; i++) {
             const float y = padCentre(i, 0).y, x0 = MX0 + (float)(i / 6) * (HALFW + MGAP);
             g.setColour(pb::col::print);
-            g.drawEllipse(Rectangle<float>(11, 11).withCentre({x0 + 6.0f, y}), 0.9f);
-            g.setFont(font(Face::label, 7.5f).boldened());
-            g.drawText(String::charToString((juce_wchar)('A' + i)), Rectangle<float>(11, 11).withCentre({x0 + 6.0f, y}), Justification::centred, false);
-            pb::box(g, Rectangle<float>(x0 + 14.0f, y - 6.0f, 40, 12), rows[i], 7.0f, pb::col::print);
+            g.drawEllipse(Rectangle<float>(14, 14).withCentre({x0 + 8.0f, y}), 0.9f);
+            g.setFont(font(Face::label, 9.5f).boldened());
+            g.drawText(String::charToString((juce_wchar)('A' + i)), Rectangle<float>(14, 14).withCentre({x0 + 8.0f, y}), Justification::centred, false);
+            g.setFont(font(Face::label, 12.0f).boldened());   /* (readable at the standard size: a user could not read them at 7) */
+            g.drawFittedText(rows[i], Rectangle<float>(x0 + 18.0f, y - 8.0f, LABW - 19.0f, 16).toNearestInt(), Justification::centredLeft, 1, 0.8f);
         }
     }
     /* the faders' slots */
