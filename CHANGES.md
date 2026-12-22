@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 2.5
 - STUDIO: the envelope and filter pictures follow the knobs again after EDIT B (they kept showing side A).
 
 ## 2.4
