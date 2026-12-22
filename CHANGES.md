@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 2.1
 - MOD MATRIX: the row names are much bigger and readable at the normal size
 
 ## 2.0
