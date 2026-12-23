@@ -14,6 +14,18 @@
 #include "Welcome.h"
 
 class StudioView;
+
+class SkinButton : public juce::Component
+{
+public:
+    SkinButton(BrkPanel &p) : panel(p) { setMouseCursor(juce::MouseCursor::PointingHandCursor); }
+    void paint(juce::Graphics &g) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    BrkPanel &panel;
+private:
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SkinButton)
+};
+
 class BrkPanel : public juce::Component, private juce::Timer
 {
 public:
@@ -60,13 +72,15 @@ public:
     void gotoProgram(int index);
 
     int bank = 0;
-    /* the skin (0 NOIR, 1 the original's champagne with walnut: one for all instances, as the window size), the side
+    /* the skin (0 NOIR, 1 CHAMPAGNE, 2 COBALT, 3 CRIMSON: one for all instances, as the window size), the side
        the knobs edit (MORPH's A or B), the matrix slot the three knobs turn */
     int skin = 0;
     bool editB = false;
     int matSel = 0;
     int side(int p) const { return editB && p >= 0 && p < f5::NMORPH ? f5::bOf(p) : p; }
     void setSkin(int s);
+    void skinMenu();
+    static constexpr const char *SKIN_NAMES[] = { "NOIR", "CHAMPAGNE", "COBALT", "CRIMSON" };
     int fxSel = 0;
     int seqPage = 0;
     /* the matrix grid: 0 PRESETS, 1 MODS, 2 SEQUENCER; MODS: the page of eight destinations (keys 1-4); PRESETS: the bank */
@@ -77,7 +91,7 @@ public:
     std::vector<Legend> legends;
     struct Glyph { juce::Rectangle<float> r; int what; };
     std::vector<Glyph> glyphs;
-    juce::Rectangle<float> phoneKey;                             /* (the sequencer page the pads show: eight steps each) */                               /* EFFECT: the slot the knobs edit (0 A, 1 B), as on the OB-6 */
+    juce::Rectangle<float> phoneKey;                             /* (the sequencer page the pads show: eight steps each) */
     int shownParam = -1;
     juce::RangedAudioParameter *shownGlobal = nullptr;
     double shownAt = -10.0;
@@ -108,6 +122,7 @@ private:
     std::vector<double> taps;
     juce::Component::SafePointer<juce::AlertWindow> dialog;
     std::unique_ptr<juce::FileChooser> chooser;
+    std::unique_ptr<SkinButton> skinButton;
     template <class T, class... A> T *add(A &&...a);
     friend class Oled;
 };
@@ -134,13 +149,4 @@ private:
     swtd::Tips tips { this, "brutkasten", kTips };
     swtd::ValueEntry values { this, tips };     /* Cmd/Ctrl-click a control: type its value */
     swtd::HelpButton help { "brutkasten" };
-    /* the first start of a new player: the welcome card over everything (Welcome.h) */
-    std::unique_ptr<welcome::Card> welcomeCard;
-    std::unique_ptr<StudioView> studio;
-    std::unique_ptr<szoom::Driver> studioZoom;   /* (STUDIO's own section zoom; after studio: it goes first) */
-public:
-    void showView(int v);                    /* 0: the panel, 1: STUDIO */
-    ~BrkEditor() override;
-private:
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(BrkEditor)
-};
+    /* the first start of a new player: the welcome card over everything (
