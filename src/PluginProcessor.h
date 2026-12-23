@@ -81,6 +81,7 @@ public:
     int mpeHeld[17] = {}, mpeRpn[17][2] = {};   /* (MPE detection) */
     std::atomic<int> uiView{0};                  /* 0: the panel, 1: STUDIO (saved with the project) */
     std::atomic<bool> uiScaleSet{false};         /* (a size chosen: else the window opens as large as the screen allows) */
+    std::atomic<int> skinIndex{0};               /* 0=NOIR 1=CHAMPAGNE 2=COBALT 3=CRIMSON */
 
     /* the program's name, its sequence and chord memory (the engine's live copy) */
     juce::String programName() const;
