@@ -21,7 +21,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BrkProcessor::createLayout()
         const ParamDef &d = PARAMS[p];
         layout.add(std::make_unique<juce::AudioParameterInt>(
             juce::ParameterID{d.id, 1}, d.name, d.lo, d.hi, d.def,
-            juce::AudioParameterIntAttributes().withStringFromValueFunction([p](int v, int) {
+            juce::AudioParameterIntAttributes().withStringFromValueFunction(p {
                 char t[32];
                 paramText(p, v, t, sizeof t);
                 return juce::String(t);
@@ -36,7 +36,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BrkProcessor::createLayout()
     layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{"master_fine", 1}, "Master Fine", -50, 50, 0));
     layout.add(std::make_unique<juce::AudioParameterFloat>(
         juce::ParameterID{"volume", 1}, "Volume", juce::NormalisableRange<float>(0.0f, 1.0f), 0.7f,
-        juce::AudioParameterFloatAttributes().withStringFromValueFunction([](float v, int) {
+        juce::AudioParameterFloatAttributes().withStringFromValueFunction( {
             return v <= 0.0001f ? juce::String("-inf") : juce::String(20.0f * std::log10(v * v * 2.0f), 1) + " dB";
         })));
     return layout;
@@ -83,7 +83,7 @@ void BrkProcessor::setupRemote()
     remote.addAction("hold", "Hold", "PERFORM", [this] { command(C_HOLD, holdNow.load() ? 0 : 1); }, K::pad);
     remote.setLitGetter("hold", [this] { return holdNow.load(); });
     remote.addAction("panic", "Panic", "PERFORM", [this] { command(C_PANIC); }, K::pad);
-    remote.setPresetHooks([this](int d) {
+    remote.setPresetHooks(this {
                               const int n = programCount();
                               if (n > 0)
                                   setCurrentProgram((juce::jlimit(0, n - 1, getCurrentProgram()) + d + n) % n);
@@ -91,7 +91,6 @@ void BrkProcessor::setupRemote()
                           [this] { return programName(); });
     remote.start();
 }
-
 
 int BrkProcessor::value(int p) const { return (int)std::lround(params[p]->convertFrom0to1(params[p]->getValue())); }
 void BrkProcessor::setValue(int p, int v)
@@ -450,7 +449,7 @@ void BrkProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuff
     {
         int s1, n1, s2, n2;
         fifo.prepareToRead(fifo.getNumReady(), s1, n1, s2, n2);
-        auto run = [&](const Command &c) {
+        auto run = & {
             switch (c.c) {
             case C_RECORD: engine.seqRecord(c.v != 0); break;
             case C_REST: engine.seqRest(); break;
@@ -506,119 +505,4 @@ void BrkProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuff
     {
         float peak = 0.0f;
         for (int i = 0; i < n; i++) {
-            float s = 0.5f * (L[i] + R[i]);
-            scopeRing[scopeW] = s;
-            scopeW = (scopeW + 1) & 2047;
-            peak = std::max(peak, std::fabs(s));
-        }
-        int start = (scopeW - SCOPE_N - 1) & 2047;
-        for (int back = 0; back < 2048 - SCOPE_N - 2; back++) {
-            int i = (scopeW - SCOPE_N - 1 - back) & 2047;
-            if (scopeRing[i] <= 0.0f && scopeRing[(i + 1) & 2047] > 0.0f) { start = (i + 1) & 2047; break; }
-        }
-        for (int i = 0; i < SCOPE_N; i++)
-            scope[i].store(scopeRing[(start + i) & 2047], std::memory_order_relaxed);
-        scopeLevel.store(peak, std::memory_order_relaxed);
-        scopeSeq.fetch_add(1, std::memory_order_relaxed);
-    }
-    for (int v = 0; v < NOSC; v++)
-        voiceLevel[v].store(engine.voiceLevel(v), std::memory_order_relaxed);
-    seqStepNow.store(engine.seqStep(), std::memory_order_relaxed);
-    recStepNow.store(engine.seqRecStep(), std::memory_order_relaxed);
-    seqTransNow.store(engine.seqTransposition(), std::memory_order_relaxed);
-    recording.store(engine.seqRecording(), std::memory_order_relaxed);
-    beatLed.store(engine.clockBeat(), std::memory_order_relaxed);
-    for (int i = 0; i < 3; i++)
-        lfoNow[i].store(engine.lfoValue(i), std::memory_order_relaxed);
-    bpmNow.store(engine.bpmNow(), std::memory_order_relaxed);
-    holdNow.store(engine.holding(), std::memory_order_relaxed);
-    overloadNow.store(engine.overload(), std::memory_order_relaxed);
-    keysHeld.store(nHeld, std::memory_order_relaxed);
-    /* what the engine changed itself: the sequence, the chord */
-    {
-        const Program &ep = engine.program();
-        juce::SpinLock::ScopedTryLockType lock(progLock);
-        if (lock.isLocked() && !pendingSet.load()) {
-            std::memcpy(&live.seq, &ep.seq, sizeof live.seq);
-        }
-    }
-
-    float vol = apvts.getRawParameterValue("volume")->load();
-    float gain = vol * vol * 2.0f;
-    if (lastGain < 0.0f)
-        lastGain = gain;
-    buffer.applyGainRamp(0, 0, n, lastGain, gain);
-    if (buffer.getNumChannels() > 1)
-        buffer.applyGainRamp(1, 0, n, lastGain, gain);
-    lastGain = gain;
-    meter.store(juce::jmax(buffer.getMagnitude(0, 0, n), meter.load() * 0.8f), std::memory_order_relaxed);
-    for (int c = 2; c < buffer.getNumChannels(); c++)
-        buffer.clear(c, 0, n);
-}
-
-/* ------------------------------------------------------------------------------ state --- */
-void BrkProcessor::getStateInformation(juce::MemoryBlock &destData)
-{
-    auto state = apvts.copyState();
-    state.setProperty("program", program, nullptr);
-    state.setProperty("programName", getProgramName(program), nullptr);   /* (found by name if the list changed) */
-    state.setProperty("uiScale", (double)uiScale.load(), nullptr);
-    state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
-    state.setProperty("uiView", uiView.load(), nullptr);
-    state.setProperty("mpe", mpeOn.load(), nullptr);
-    state.setProperty("shapeDir", 2, nullptr);   /* (SAW > TRI the right way round) */
-    midiLearn.save(state, *this);
-    std::unique_ptr<juce::XmlElement> xml(state.createXml());
-    auto *pg = xml->createNewChildElement("BRKPROGRAM");
-    programToXml(currentProgram(), *pg);
-    copyXmlToBinary(*xml, destData);
-}
-
-void BrkProcessor::setStateInformation(const void *data, int sizeInBytes)
-{
-    std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, sizeInBytes));
-    if (!xml || !xml->hasTagName(apvts.state.getType()))
-        return;
-    Program p;
-    bool hasProg = false;
-    if (auto *pg = xml->getChildByName("BRKPROGRAM")) {
-        hasProg = programFromXml(*pg, p);
-        xml->removeChildElement(pg, true);
-    }
-    auto state = juce::ValueTree::fromXml(*xml);
-    if ((int)state.getProperty("shapeDir", 1) < 2)   /* (a project from before 1.3: SAW > TRI mirrored, the same sound) */
-        for (int i = 0; i < NPARAM; i++)
-            if (isShape(i)) {
-                auto c = state.getChildWithProperty("id", juce::String(PARAMS[i].id));
-                if (c.isValid() && c.hasProperty("value"))
-                    c.setProperty("value", 127.0 - (double)c.getProperty("value"), nullptr);
-            }
-    program = juce::jlimit(0, juce::jmax(0, programCount() - 1), (int)state.getProperty("program", 0));
-    if (state.hasProperty("programName")) {   /* (a preset added or removed keeps the right one) */
-        const auto want = state.getProperty("programName").toString();
-        if (getProgramName(program) != want)
-            for (int i = 0; i < programCount(); i++)
-                if (getProgramName(i) == want) {
-                    program = i;
-                    break;
-                }
-    }
-    state.removeProperty("programName", nullptr);
-    program = juce::jlimit(0, juce::jmax(0, programCount() - 1), program);   /* (never past the list: COMPARE reads it) */
-    uiScale = (float)(double)state.getProperty("uiScale", 0.9);
-    uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
-    uiView = (int)state.getProperty("uiView", 0);
-    mpeOn = (bool)state.getProperty("mpe", false);
-    midiLearn.load(state, *this);
-    apvts.replaceState(state);
-    if (hasProg) {
-        /* the parameters came with the state; the sequence, chord and name with the program */
-        for (int i = 0; i < NPARAM; i++)
-            p.p[i] = (int16_t)value(i);
-        applyProgram(p, false);
-    }
-}
-
-juce::AudioProcessorEditor *BrkProcessor::createEditor() { return new BrkEditor(*this); }
-
-juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new BrkProcessor(); }
+            float
