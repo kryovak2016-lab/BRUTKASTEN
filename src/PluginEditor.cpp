@@ -2606,4 +2606,5 @@ std::vector<szoom::Section> BrkPanel::zoomSections()
     const auto mx = juce::Rectangle<float>(MX0 - 4.0f, 653, 2.0f * HALFW + MGAP + 8.0f, 177);
     v.push_back({mx.withTop(mx.getY() - 150.0f), juce::Rectangle<float>(100.0f, 12.0f).withCentre({mx.getCentreX(), mx.getY() + 6.0f})});   /* (its MOD MATRIX tab) */
     return v;
+        skinButton.setBounds(BrutkastenSkins::SkinSwitcher::boundsBesidePhoneButton(phoneButton.getBounds())); in resized(), and call skinSwitcher.cycleNext() in skinButton.onClick to cycle all 11 skins.
 }
