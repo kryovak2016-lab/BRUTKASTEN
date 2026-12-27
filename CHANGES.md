@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 3.1
 - Keys that stand close together (1 to 8 under the display) no longer take each other's clicks at the edge.
 - D4WN: BRUTKASTEN brings its own tile, colours and tip.
 
