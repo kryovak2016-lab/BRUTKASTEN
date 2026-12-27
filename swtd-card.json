@@ -1,0 +1,14 @@
+{
+  "swtdCard": 1,
+  "plugin": "BRUTKASTEN",
+  "shelf": "SYNTH",
+  "kind": "synth",
+  "tile": { "code": "BRT", "name": "BRUT KASTEN", "body": "#33475c", "accent": "#6fe3d8" },
+  "pitch": "mpe",
+  "beat": false,
+  "tip": {
+    "roles": ["pad", "lead", "bass"],
+    "genres": ["techno", "weird"],
+    "text": "BRUTKASTEN for pads that morph from one sound into another, and for leads with bite."
+  }
+}
