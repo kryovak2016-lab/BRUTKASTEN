@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 3.0
 - VOICE LIMIT, from 1 to all 24 voices, for a computer that is short of power: right-click the display, or Settings, page GLOBALS. Off as it comes, kept with your project and not with the sound. <!-- no-announce -->
 
 ## 2.9
