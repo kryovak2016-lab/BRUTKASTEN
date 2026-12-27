@@ -15,6 +15,15 @@ const juce::Colour blue(0xff324458), black(0xff1c1f24), blackFx(0xff15191f), gre
     header(0xffa1a8af), print(0xffe9ecef), printDim(0xffaab2ba), ink(0xff1d2024), orange(0xffd27e52), teal(0xff6fe9dc),
     led(0xffeaf6ff), pad(0xff97a1ab), padLit(0xff74f0e3), padSel(0xfff7b2ff), round(0xffc3cedc), roundLit(0xffece6ff);
 }
+/* the skins (SKINS key): 0 the original blue with walnut, 1 green, 2 rainbow, 3 red; one choice for all instances */
+constexpr int NSKIN = 4;
+extern const char *const SKIN_NAME[NSKIN];
+int skin();
+void setSkin(int s);
+/* the skinned side cheeks and front lip: gunmetal with lit circuit traces (the original skin keeps its walnut) */
+void chassis(juce::Graphics &, juce::Rectangle<float> r, int seed);
+/* the matrix frame's colour in this skin */
+juce::Colour matrixColour();
 /* the coat (metallic steel blue: fine flake, the lamp's broad soft pool up left), drawn at the device's pixel scale */
 void coat(juce::Graphics &, juce::Rectangle<float> r);
 /* a field: fill, its header strip (a line across the top and the trapezoid tab with the name); stripe the strip's colour */
