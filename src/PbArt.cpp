@@ -46,8 +46,104 @@ void tri(Path &p, Point<float> a, Point<float> b, Point<float> c)
 }
 } // namespace
 
+/* ---------------------------------------------------------------- skins --- */
+const char *const SKIN_NAME[NSKIN] = {"Original Blue", "Green", "Rainbow", "Red"};
+namespace
+{
+int curSkin = 0;
+struct Theme {
+    uint32 field, glow, trace, trace2, matrix, litBar;
+};
+const Theme THEME[NSKIN] = {
+    {0x00000000, 0x00000000, 0x00000000, 0x00000000, 0xff2a3d51, 0xfff6f9ff},
+    {0x8c14180a, 0xffd8f0ff, 0xffc8ff3a, 0xffffffff, 0xd0182008, 0xffd8ff70},
+    {0x8a10121c, 0xffff2a36, 0xffff3040, 0xff6fe9ff, 0xd0141826, 0xffff5560},
+    {0x80200205, 0xffff9a2e, 0xff35f0e6, 0xffff4a4a, 0xd0300508, 0xffff9a2e},
+};
+const Theme &theme() { return THEME[curSkin]; }
+
+void skinCoat(Graphics &g, Rectangle<float> r)
+{
+    auto at = [&r](float x, float y) { return Point<float>(r.getX() + r.getWidth() * x, r.getY() + r.getHeight() * y); };
+    ColourGradient cg;
+    cg.point1 = at(0.0f, 0.0f);
+    cg.point2 = at(1.0f, curSkin == 3 ? 1.0f : 0.55f);
+    cg.isRadial = false;
+    if (curSkin == 1) {
+        const uint32 c[] = {0xff4f8f1c, 0xff8cb41e, 0xffb08a1c, 0xffa8305c, 0xff8a7a1a, 0xff4d7a18};
+        for (int i = 0; i < 6; i++)
+            cg.addColour(i / 5.0, Colour(c[i]));
+    } else if (curSkin == 2) {
+        const uint32 c[] = {0xff8a93b8, 0xff20b8d8, 0xff3a62d8, 0xffb048c8, 0xffe85a6a, 0xffe8c840, 0xff30c8b0, 0xffc060b0};
+        for (int i = 0; i < 8; i++)
+            cg.addColour(i / 7.0, Colour(c[i]));
+    } else {
+        cg.addColour(0.0, Colour(0xff8c1016));
+        cg.addColour(0.5, Colour(0xff6e080e));
+        cg.addColour(1.0, Colour(0xff3c0306));
+    }
+    g.setGradientFill(cg);
+    g.fillRect(r);
+    if (curSkin == 2) {   /* the holographic foil: soft pools of colour */
+        Random rnd(2026);
+        const uint32 c[] = {0xff00ffee, 0xffff40c0, 0xfffff060, 0xff50ff80, 0xff4060ff};
+        for (int i = 0; i < 22; i++) {
+            const auto p = at(rnd.nextFloat(), rnd.nextFloat());
+            const float rad = r.getHeight() * (0.15f + 0.3f * rnd.nextFloat());
+            const Colour col(c[i % 5]);
+            g.setGradientFill(ColourGradient(col.withAlpha(0.45f), p.x, p.y, col.withAlpha(0.0f), p.x + rad, p.y, true));
+            g.fillEllipse(Rectangle<float>(rad * 2.0f, rad * 2.0f).withCentre(p));
+        }
+    }
+}
+} // namespace
+
+int skin() { return curSkin; }
+Colour matrixColour() { return Colour(theme().matrix); }
+void setSkin(int s) { curSkin = jlimit(0, NSKIN - 1, s); }
+
+void chassis(Graphics &g, Rectangle<float> r, int seed)
+{
+    Graphics::ScopedSaveState ss(g);
+    g.reduceClipRegion(r.getSmallestIntegerContainer());
+    g.setGradientFill(ColourGradient(Colour(0xff41464d), r.getX(), r.getY(), Colour(0xff121418), r.getRight(), r.getBottom(), false));
+    g.fillRect(r);
+    const bool tall = r.getHeight() > r.getWidth();
+    const float len = tall ? r.getHeight() : r.getWidth(), wid = tall ? r.getWidth() : r.getHeight();
+    auto pt = [&](float along, float across) {
+        return tall ? Point<float>(r.getX() + across, r.getY() + along) : Point<float>(r.getX() + along, r.getY() + across);
+    };
+    Random rnd(seed);
+    for (int i = 0; i < 6; i++) {
+        const float a = rnd.nextFloat() * len * 0.7f, l = len * (0.12f + 0.22f * rnd.nextFloat());
+        const float x = wid * (0.18f + 0.55f * rnd.nextFloat()), dx = wid * 0.2f;
+        Path p;
+        p.startNewSubPath(pt(a, x));
+        p.lineTo(pt(a + l * 0.4f, x));
+        p.lineTo(pt(a + l * 0.4f + dx, x + dx));
+        p.lineTo(pt(a + l, x + dx));
+        const Colour c(i % 3 == 2 ? theme().trace2 : theme().trace);
+        g.setColour(c.withAlpha(0.22f));
+        g.strokePath(p, PathStrokeType(6.0f));
+        g.setColour(c);
+        g.strokePath(p, PathStrokeType(1.6f));
+        g.fillEllipse(Rectangle<float>(5.0f, 5.0f).withCentre(pt(a, x)));
+    }
+    for (float a : {14.0f, len - 14.0f}) {   /* screws */
+        const auto p = pt(a, wid * 0.5f);
+        g.setColour(Colour(0xff9aa0a8));
+        g.fillEllipse(Rectangle<float>(13.0f, 13.0f).withCentre(p));
+        g.setColour(Colour(0xff23262a));
+        g.drawLine(p.x - 4.0f, p.y - 4.0f, p.x + 4.0f, p.y + 4.0f, 1.8f);
+    }
+}
+
 void coat(Graphics &g, Rectangle<float> r)
 {
+    if (curSkin != 0) {
+        skinCoat(g, r);
+        return;
+    }
     /* steel blue, a hair darker to the top, the lamp's broad pool up left running out over the coat */
     g.setGradientFill(ColourGradient(col::blue.darker(0.12f), r.getX(), r.getY(), col::blue.brighter(0.06f), r.getX(), r.getBottom(), false));
     g.fillRect(r);
@@ -63,7 +159,7 @@ void coat(Graphics &g, Rectangle<float> r)
 
 void field(Graphics &g, Rectangle<float> r, Colour fill, const String &name, Colour stripe, bool rim, float tabCx)
 {
-    g.setColour(fill);
+    g.setColour(curSkin == 0 ? fill : Colour(theme().field));
     g.fillRect(r);
     /* a faint sheen of the lamp in the coat of the field, the edge a hair darker */
     g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.035f), r.getX(), r.getY(), Colours::white.withAlpha(0.0f), r.getRight(), r.getBottom(), false));
@@ -330,8 +426,18 @@ void knob(Graphics &g, Rectangle<float> comp, float ang, int style, int seed, fl
 {
     const auto c = comp.getCentre();
     const float s = jmin(comp.getWidth(), comp.getHeight());
+    if (curSkin != 0) {
+        const Colour gl(theme().glow);
+        const float R = s * (style == 2 || style == 3 ? 0.33f : 0.32f);
+        for (int i = 3; i >= 1; i--) {
+            g.setColour(gl.withAlpha(0.13f));
+            g.drawEllipse(Rectangle<float>(R * 2.0f, R * 2.0f).withCentre(c), 2.0f + 3.0f * (float)i);
+        }
+        g.setColour(gl);
+        g.drawEllipse(Rectangle<float>(R * 2.0f, R * 2.0f).withCentre(c), 2.2f);
+    }
     switch (style) {
-    case 0: faceted(g, c, s * 0.295f, ang, false, seed, wear); break;
+    case 0: faceted(g, c, s * 0.295f, ang, curSkin == 3, seed, wear); break;
     case 1: faceted(g, c, s * 0.295f, ang, true, seed, wear); break;
     case 2: silver(g, c, s * 0.31f, ang, seed); break;
     case 3: silver(g, c, s * 0.29f, ang, seed); break;
@@ -354,7 +460,7 @@ void key(Graphics &g, Rectangle<float> r, int style, bool lit, bool down, bool o
             auto bar = r.withHeight(r.getHeight() * 0.3f).reduced(r.getWidth() * 0.06f, 0.0f).translated(0.0f, r.getHeight() * 0.08f);
             g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.55f), bar.getCentreX(), bar.getCentreY(), Colours::white.withAlpha(0.0f), bar.getRight(), bar.getCentreY(), true));
             g.fillRoundedRectangle(bar.expanded(2.0f, 2.0f), 2.0f);
-            g.setColour(Colour(0xfff6f9ff));
+            g.setColour(Colour(theme().litBar));
             g.fillRoundedRectangle(bar.reduced(0.0f, bar.getHeight() * 0.2f), 1.5f);
         }
         g.setColour(Colours::white.withAlpha(0.13f));
@@ -443,6 +549,14 @@ void faderSlot(Graphics &g, Rectangle<float> t)
         g.setColour(col::print.withAlpha(0.9f));
         g.drawLine(x - 7.0f - w, y, x - 7.0f, y, 1.0f);
         g.drawLine(x + 7.0f, y, x + 7.0f + w, y, 1.0f);
+    }
+    if (curSkin != 0) {
+        const Colour gl(theme().glow);
+        auto halo = Rectangle<float>(13.0f, t.getHeight() + 20.0f).withCentre(t.getCentre());
+        g.setColour(gl.withAlpha(0.28f));
+        g.fillRoundedRectangle(halo, 6.0f);
+        g.setColour(gl);
+        g.drawRoundedRectangle(halo.reduced(2.5f), 4.0f, 1.6f);
     }
     auto slot = Rectangle<float>(5.0f, t.getHeight() + 14.0f).withCentre(t.getCentre());
     g.setColour(Colour(0xff050607));
