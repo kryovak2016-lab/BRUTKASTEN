@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## 3.0
+- VOICE LIMIT, from 1 to all 24 voices, for a computer that is short of power: right-click the display, or Settings, page GLOBALS. Off as it comes, kept with your project and not with the sound. <!-- no-announce -->
+
+## 2.9
+- Turning a knob or automating it is smooth now: levels, effects and modulation amounts no longer move in small steps <!-- no-announce -->
+
+## 2.8
+- MPE: the slide (CC 74) no longer shuts the filter on controllers that start it at 0 (like the Osmose). New MPE SLIDE menu: UP ONLY (new default), AROUND KNOB (the old way, kept by older projects) or OFF, plus its depth. <!-- no-announce -->
+
+## 2.7
+- The delay's echoes stay as loud in mono as in stereo: left and right now come at the same time, the width cancels out in mono.
+- STEREO works in unison over its whole way: at 0 it is mono. Unison sounds you saved keep their width (the knob then stands at 76).
+- SIG Brute Bass: tighter in the middle, so the low end stays firm in mono.
+
+## 2.6
+- Windows: the open window needs less CPU while knobs move, by automation or MIDI. It looks the same as before. <!-- no-announce -->
+- While you drag the window's corner the panel is only stretched, and drawn sharp again the moment you stop. <!-- no-announce -->
+
 ## 2.5
 - STUDIO: the envelope and filter pictures follow the knobs again after EDIT B (they kept showing side A).
 

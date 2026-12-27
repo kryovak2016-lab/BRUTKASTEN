@@ -5,6 +5,7 @@
  * under -3 dBFS, nothing sounds out of silence (no DC from the distortion). */
 #include "Engine.h"
 #include "Presets.h"
+#include "stereo_check.h"
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -244,6 +245,84 @@ int main()
             check(high(z) > 4.0f * high(a), "BRUTE / DISTO add overtones");
             check(z.finite && z.peak < 0.72f, "BRUTE / DISTO at full: finite, under -3 dBFS");
         }
+    }
+    {   /* the BBD's and the tape's echoes: left and right at the same time (a late right side combs in mono), still wide */
+        for (int type : {(int)TK_BBD, (int)TK_TAPE1, (int)TK_TAPE2}) {
+            Effect fx;
+            fx.prepare(48000.0f);
+            std::vector<float> L(96000), R(96000);
+            uint32_t s = 1;
+            for (int i = 24000; i < 26400; i++)      /* 50 ms of noise, once the time has settled */
+                L[i] = R[i] = 0.3f * rndF(s);
+            for (int i = 0; i < 96000; i += 16) {
+                fx.set(true, type, 64.0f, 127.0f, 80.0f, false, 120.0f, 0.0f);
+                fx.process(&L[i], &R[i], 16);
+            }
+            const double late = rightLateMs(L, R, 48000, 26400, 60000);
+            const StereoCheck c = stereoCheck(L, R, 48000, 0, 26400);
+            std::printf("      echoes: right %.2f ms late, correlation %.2f\n", late, c.corr);
+            check(std::fabs(late) < 0.05 && c.corr > 0.5 && c.corr < 0.97, "the echoes: both sides at once, wide, whole in mono");
+        }
+    }
+    {   /* STEREO alone sets the unison's width: at 0 left and right are the same */
+        Program p = FACTORY[3];
+        for (int i : {(int)P_STEREO, (int)P_VCM, (int)P_FINISH}) {
+            p.p[i] = 0;
+            if (i < P_MORPH_END)
+                p.p[P_B0 + i] = 0;
+        }
+        Run r = play(p, {36}, 6.0f, 6.0f);
+        check(r.peak > 0.02f && stereoCheck(r.L, r.R, 48000, 150, 24000).worst > -0.01, "unison with STEREO at 0 is mono");
+        check(unisonWasWider(true, 2, false, 20) && !unisonWasWider(true, 2, false, 90) && !unisonWasWider(true, 1, false, 20) &&
+              !unisonWasWider(false, 4, false, 20) && !unisonWasWider(true, 2, true, 20), "older unison sounds: only those that were wider get STEREO 76");
+        Run b = play(FACTORY[3], {36}, 12.0f, 12.0f);
+        check(stereoCheck(b.L, b.R, 48000, 150, 24000).worst > -1.0, "SIG Brute Bass stays firm in mono");
+    }
+    {   /* VOICE LIMIT: turned down while they sound, the voices above it go; then never more than that, and never silence */
+        Engine e;
+        e.prepare(48000);
+        Program p = FACTORY[0];
+        p.p[P_VOICES] = VC_24;
+        e.setProgram(p);
+        std::vector<float> l(512), r(512);
+        auto go = [&](float sec) {
+            double e2 = 0;
+            const int n = (int)(sec * 48000.0f / 512.0f);
+            for (int i = 0; i < n; i++) {
+                e.render(l.data(), r.data(), 512);
+                for (float x : l) e2 += std::isfinite(x) ? (double)x * x : 1e9;
+            }
+            return (float)std::sqrt(e2 / std::max(1, n * 512));
+        };
+        for (int k = 0; k < MAXV; k++) e.noteOn(36 + k * 2, 0.8f);
+        go(0.3f);
+        const int all = e.voicesSounding();
+        e.setVoiceLimit(3);
+        go(4.0f);
+        const int few = e.voicesSounding();
+        std::printf("  voice limit: %d voices, 3 with the limit at 3: %d\n", all, few);
+        check(all > 3 && few >= 1 && few <= 3, "voice limit 3 while MAXV keys sound");
+        for (int k = 0; k < MAXV; k++) e.noteOff(36 + k * 2);
+        for (int cap = 1; cap <= 5; cap++) {
+            e.setVoiceLimit(cap);
+            for (int k = 0; k < 9; k++) {
+                e.noteOn(40 + k * 3, 0.8f);
+                go(0.05f);
+                if (k & 1) e.noteOff(40 + k * 3);
+            }
+            go(1.0f);
+            const int most = e.voicesSounding();
+            const float lvl = go(0.2f);
+            check(most <= std::max(cap, 1), "voice limit: more voices than it allows");
+            check(lvl > 0.0005f && lvl < 2.0f, "voice limit: no sound");
+            for (int k = 0; k < 9; k++) e.noteOff(40 + k * 3);
+        }
+        go(3.0f);
+        e.setVoiceLimit(MAXV);
+        go(0.05f);
+        for (int k = 0; k < MAXV; k++) e.noteOn(36 + k * 2, 0.8f);
+        go(0.3f);
+        check(e.voicesSounding() == all, "voice limit off again: all the voices are back");
     }
     return fails ? 1 : 0;
 }

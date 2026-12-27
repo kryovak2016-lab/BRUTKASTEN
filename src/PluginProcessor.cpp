@@ -39,6 +39,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout BrkProcessor::createLayout()
         juce::AudioParameterFloatAttributes().withStringFromValueFunction([](float v, int) {
             return v <= 0.0001f ? juce::String("-inf") : juce::String(20.0f * std::log10(v * v * 2.0f), 1) + " dB";
         })));
+    /* VOICE LIMIT (not part of a sound: kept with the project; at the end of the list, so older projects and automation stay) */
+    layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{ "voice_limit", 1 }, "Voice Limit", 1, MAXV, MAXV,
+                                                         juce::AudioParameterIntAttributes().withStringFromValueFunction(
+                                                             [](int v, int) { return v >= MAXV ? juce::String("Off") : juce::String(v); })));
     return layout;
 }
 
@@ -222,7 +226,7 @@ static bool isShape(int i)
 void BrkProcessor::programToXml(const Program &p, juce::XmlElement &x)
 {
     x.setAttribute("name", juce::String(p.name));
-    x.setAttribute("version", 2);
+    x.setAttribute("version", 3);
     for (int i = 0; i < NPARAM; i++)
         x.setAttribute(PARAMS[i].id, (int)p.p[i]);
     juce::MemoryBlock mb(&p.seq, sizeof p.seq);
@@ -243,6 +247,10 @@ bool BrkProcessor::programFromXml(const juce::XmlElement &x, Program &p)
     for (int i = 0; i < NMORPH; i++)   /* (a program without a B side: B is its A) */
         if (!x.hasAttribute(PARAMS[P_B0 + i].id))
             p.p[P_B0 + i] = p.p[i];
+    if (x.getIntAttribute("version", 1) < 3)   /* (unison was never narrower than STEREO 76: the same width) */
+        for (int s : {(int)P_STEREO, (int)P_B0 + P_STEREO})
+            if (unisonWasWider(p.p[P_UNISON] != 0, p.p[P_UNI_VOICES], p.p[P_ARP_ON] != 0, p.p[s]))
+                p.p[s] = UNI_OLD_STEREO;
     juce::MemoryBlock mb;
     if (mb.fromBase64Encoding(x.getStringAttribute("seq")) && mb.getSize() == sizeof p.seq)
         std::memcpy(&p.seq, mb.getData(), sizeof p.seq);
@@ -302,6 +310,7 @@ bool BrkProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
 
 void BrkProcessor::prepareToPlay(double sampleRate, int)
 {
+    glide.prepare(sampleRate, params);
     uiMidi.reset(sampleRate);
     engine.prepare(sampleRate);
     if (!warmedUp) {                             /* (the first start only: as a hardware synth switched on cold) */
@@ -374,7 +383,7 @@ void BrkProcessor::handleMidi(const juce::MidiMessage &m)
     else if (m.isController()) {
         int cc = m.getControllerNumber();
         float v = (float)m.getControllerValue() / 127.0f;
-        if (cc == 74 && mpeOn.load() && ch >= 2) { engine.mpeSlide(ch, v); return; }   /* (MPE slide: that note's) */
+        if (cc == 74 && mpeOn.load() && ch >= 2) { engine.mpeSlide(ch, mpeSlide.map(v)); return; }   /* (MPE slide: that note's) */
         switch (cc) {
         case 1: engine.modWheel(v); break;
         case 2: engine.breath(v); break;
@@ -424,8 +433,10 @@ void BrkProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuff
             pendingSet.store(true);                              /* busy: the next block */
         else {
             engine.setProgram(p);
-            for (int i = 0; i < NPARAM; i++)
+            for (int i = 0; i < NPARAM; i++) {
                 sent[i] = p.p[i];
+                glide.to(i, (float)p.p[i], true);      /* (a whole program: no gliding) */
+            }
         }
     }
     /* the parameters, when they change */
@@ -434,12 +445,15 @@ void BrkProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuff
         if (v != sent[i]) {
             if (i == P_SEQ_PLAY)
                 engine.seqPlay(v != 0);
-            engine.setParam(i, v);
+            if (!glide.to(i, (float)v))
+                engine.setParam(i, (float)v);
             sent[i] = (int16_t)v;
         }
     }
+    glide.settle([&](int i, float v) { engine.setParam(i, v); });
     transpose = (int)std::lround(apvts.getRawParameterValue("transpose")->load());
     engine.setQuality(apvts.getRawParameterValue("quality")->load() > 0.5f ? 1 : 0);
+    engine.setVoiceLimit((int)std::lround(apvts.getRawParameterValue("voice_limit")->load()));
     if (apvts.getRawParameterValue("warmup")->load() < 0.5f)
         engine.stopWarmUp();
     warmNow.store(engine.warmUp());
@@ -491,16 +505,20 @@ void BrkProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuff
     uiMidi.removeNextBlockOfMessages(midi, n);
 
     int done = 0;
+    auto render = [&](int from, int len) {
+        glide.render(len, [&](int i, float v) { engine.setParam(i, v); },
+                     [&](int at, int k) { engine.render(L + from + at, R + from + at, k); });
+    };
     for (const auto meta : midi) {
         int at = juce::jlimit(0, n, meta.samplePosition);
         if (at > done) {
-            engine.render(L + done, R + done, at - done);
+            render(done, at - done);
             done = at;
         }
         handleMidi(meta.getMessage());
     }
     if (n > done)
-        engine.render(L + done, R + done, n - done);
+        render(done, n - done);
 
     /* for the editor: the scope (mono), from the newest rising zero crossing that leaves SCOPE_N samples after it */
     {
@@ -566,7 +584,8 @@ void BrkProcessor::getStateInformation(juce::MemoryBlock &destData)
     state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
     state.setProperty("uiView", uiView.load(), nullptr);
     state.setProperty("mpe", mpeOn.load(), nullptr);
-    state.setProperty("shapeDir", 2, nullptr);   /* (SAW > TRI the right way round) */
+    mpeSlide.save(state);
+    state.setProperty("shapeDir", 3, nullptr);   /* (2: SAW > TRI the right way round, 3: STEREO alone sets the unison's width) */
     midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     auto *pg = xml->createNewChildElement("BRKPROGRAM");
@@ -593,6 +612,18 @@ void BrkProcessor::setStateInformation(const void *data, int sizeInBytes)
                 if (c.isValid() && c.hasProperty("value"))
                     c.setProperty("value", 127.0 - (double)c.getProperty("value"), nullptr);
             }
+    if ((int)state.getProperty("shapeDir", 1) < 3) {   /* (a project from before: its unison as wide as it was) */
+        auto val = [&state](int i) {
+            auto c = state.getChildWithProperty("id", juce::String(PARAMS[i].id));
+            return c.isValid() && c.hasProperty("value") ? juce::roundToInt((double)c.getProperty("value")) : PARAMS[i].def;
+        };
+        for (int s : {(int)P_STEREO, (int)P_B0 + P_STEREO})
+            if (unisonWasWider(val(P_UNISON) != 0, val(P_UNI_VOICES), val(P_ARP_ON) != 0, val(s))) {
+                auto c = state.getChildWithProperty("id", juce::String(PARAMS[s].id));
+                if (c.isValid())
+                    c.setProperty("value", (double)UNI_OLD_STEREO, nullptr);
+            }
+    }
     program = juce::jlimit(0, juce::jmax(0, programCount() - 1), (int)state.getProperty("program", 0));
     if (state.hasProperty("programName")) {   /* (a preset added or removed keeps the right one) */
         const auto want = state.getProperty("programName").toString();
@@ -609,6 +640,7 @@ void BrkProcessor::setStateInformation(const void *data, int sizeInBytes)
     uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
     uiView = (int)state.getProperty("uiView", 0);
     mpeOn = (bool)state.getProperty("mpe", false);
+    mpeSlide.load(state);
     midiLearn.load(state, *this);
     apvts.replaceState(state);
     if (hasProg) {

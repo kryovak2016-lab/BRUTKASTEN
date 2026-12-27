@@ -7,7 +7,9 @@
  * engine changes itself (a recorded sequence, the chord memory) comes back for the editor and the project. */
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
+#include "../common/SwtdSlide.h"
 #include <atomic>
+#include "../common/SwtdGlide.h"
 #include "Engine.h"
 #include "Presets.h"
 #include "SwtdRemote.h"
@@ -78,6 +80,7 @@ public:
     juce::MidiMessageCollector uiMidi;          /* (the standalone's computer keys: the editor's MIDI) */
     std::atomic<float> uiScale{0.9f};
     std::atomic<bool> mpeOn{false};              /* MPE: each note its own bend, pressure and slide (saved with the project) */
+    swtd::MpeSlide mpeSlide;                     /* MPE slide: UP ONLY / AROUND KNOB / OFF, its depth (saved with the project) */
     int mpeHeld[17] = {}, mpeRpn[17][2] = {};   /* (MPE detection) */
     std::atomic<int> uiView{0};                  /* 0: the panel, 1: STUDIO (saved with the project) */
     std::atomic<bool> uiScaleSet{false};         /* (a size chosen: else the window opens as large as the screen allows) */
@@ -119,6 +122,7 @@ private:
     f5::Engine engine;
     juce::RangedAudioParameter *params[f5::NPARAM] = {};
     int16_t sent[f5::NPARAM] = {};
+    swtd::Glide glide;                       /* knobs on their way: no steps, no clicks */
     int sentVoices = -1;
     int program = 0;
     float lastGain = -1.0f;
