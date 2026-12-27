@@ -185,7 +185,9 @@ void Engine::setParam(int p, float v)
 }
 void Engine::setVoices(int n)
 {
-    n = n <= 12 ? 12 : 24;
+    n = std::min(n <= 12 ? 12 : 24, vLimit);     /* VOICE LIMIT; CHORD MEMORY's one key always sounds whole */
+    if (P[P_UNISON])
+        n = std::max(n, chordCount(prog));
     if (n == nVoices)
         return;
     nVoices = n;

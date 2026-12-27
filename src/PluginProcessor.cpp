@@ -39,6 +39,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout BrkProcessor::createLayout()
         juce::AudioParameterFloatAttributes().withStringFromValueFunction([](float v, int) {
             return v <= 0.0001f ? juce::String("-inf") : juce::String(20.0f * std::log10(v * v * 2.0f), 1) + " dB";
         })));
+    /* VOICE LIMIT (not part of a sound: kept with the project; at the end of the list, so older projects and automation stay) */
+    layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{ "voice_limit", 1 }, "Voice Limit", 1, MAXV, MAXV,
+                                                         juce::AudioParameterIntAttributes().withStringFromValueFunction(
+                                                             [](int v, int) { return v >= MAXV ? juce::String("Off") : juce::String(v); })));
     return layout;
 }
 
@@ -449,6 +453,7 @@ void BrkProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuff
     glide.settle([&](int i, float v) { engine.setParam(i, v); });
     transpose = (int)std::lround(apvts.getRawParameterValue("transpose")->load());
     engine.setQuality(apvts.getRawParameterValue("quality")->load() > 0.5f ? 1 : 0);
+    engine.setVoiceLimit((int)std::lround(apvts.getRawParameterValue("voice_limit")->load()));
     if (apvts.getRawParameterValue("warmup")->load() < 0.5f)
         engine.stopWarmUp();
     warmNow.store(engine.warmUp());

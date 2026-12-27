@@ -20,6 +20,7 @@ static const swtd::ManLine kManual[] = {
     { 'R', "EFFECTS", "Modulation (chorus, phaser, flanger), delay (BBD, ping, digital), reverb (hall, plate, room). FX: insert or bypass." },
     { 'R', "SEQ / ARP", "ARP, HOLD, PLAY MODE, TIME DIV, SEQ LENGTH (octaves), TAP, RATE and GATE work the arpeggiator. The sequencer and MOTION REC are on the panel as on the original, not in this version." },
     { 'R', "LEFT", "POLYPHONY: poly, unison, mono. TIMBRALITY: single or split. WHEEL and MORPHEE: what they do. OCTAVE shifts the keys." },
+    { 'R', "VOICE LIMIT", "Slow computer? Never more voices than this at once, so less CPU. Right-click the display, or Settings, page GLOBALS. Kept with your project, not with the sound." },
     { 'R', "STUDIO", "Every parameter on one page, for the mouse." },
     { 'P', "BRUTKASTEN by swtdr34mz. Unofficial and independent - not affiliated with Arturia; POLYBRUTE is their product.", "" },
     { 0, nullptr, nullptr }

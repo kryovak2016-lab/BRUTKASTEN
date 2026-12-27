@@ -1444,6 +1444,7 @@ std::vector<Panel::Entry> Panel::entries() const
             es.push_back(e);
         };
         gp("quality", "Quality (CPU)");
+        gp("voice_limit", "Voice Limit (CPU)");
         gp("host_sync", "Host Sync");
         gp("warmup", "Warm-Up on start");
         gp("transpose", "Transpose");
@@ -1595,10 +1596,26 @@ void Panel::voiceMenu(juce::Rectangle<int> screen)
     m.addSectionHeader("VOICES");
     m.addItem(1, "12 voices (as the PolyBrute 12)", true, vc == VC_12);
     m.addItem(2, "24 voices", true, vc == VC_24);
+    {   /* VOICE LIMIT: the instrument's (kept with the project), not a sound's; also on the GLOBALS page */
+        juce::PopupMenu vl;
+        const int cap = (int)std::lround(proc.apvts.getRawParameterValue("voice_limit")->load());
+        vl.addItem(100 + MAXV, "Off", true, cap >= MAXV);
+        for (int k = MAXV - 1; k >= 1; k--)
+            vl.addItem(100 + k, juce::String(k) + (k == 1 ? " voice" : " voices"), true, cap == k);
+        m.addSeparator();
+        m.addSubMenu("Voice limit (less CPU)", vl);
+    }
     juce::Component::SafePointer<Panel> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(screen).withMinimumWidth(220), [self](int r) {
         if (!self || r <= 0)
             return;
+        if (r > 100) {
+            auto *q = self->proc.apvts.getParameter("voice_limit");
+            swtd::gestureBegin(q);
+            q->setValueNotifyingHost(q->convertTo0to1((float)(r - 100)));
+            swtd::gestureEnd(q);
+            return;
+        }
         self->proc.setValue(P_VOICES, r == 2 ? VC_24 : VC_12);
         self->touch(P_VOICES);
     });

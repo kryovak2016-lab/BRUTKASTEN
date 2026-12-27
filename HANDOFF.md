@@ -39,3 +39,4 @@ CPU (Cloud-Kern): 24 Stimmen HIGH ~70 %, ECO ~41 % eines Kerns.
 - Unison: keine Mindestbreite mehr; ältere Unison-Sounds bekommen beim Laden STEREO 76 (Programm-Version 3, `shapeDir` 3).
 - Echo und Unison angehört und freigegeben (24.12.2026); SIG Brute Bass steht auf STEREO 20.
 - Danach dasselbe Echo in OBERBUERGERMEISTER, F1VE, TREEGONE, REEVES, HARTERMIST.
+- VOICE LIMIT (`voice_limit`, GLOBALS page and the display's right-click menu): kept with the project, never with a sound; it is the last parameter of the list, a new one goes behind it. The engine gets it every block (`setVoiceLimit`; tests: "voice limit").

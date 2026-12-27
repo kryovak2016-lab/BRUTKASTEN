@@ -63,7 +63,8 @@ public:
     void setProgram(const Program &p);
     const Program &program() const { return prog; }
     void setParam(int p, float v);
-    void setVoices(int n);                       /* 12 or 24 */
+    void setVoices(int n);                       /* 12 or 24 (less with a limit) */
+    void setVoiceLimit(int n) { vLimit = n < 1 ? 1 : n > MAXV ? MAXV : n; }   /* never more voices than this at once (MAXV: no limit) */
     void setQuality(int q) { quality = q ? 1 : 0; }   /* 1 HIGH: 4x; 0 ECO: 2x */
     void setTune(int coarse, int fineCents) { tuneSemis = (float)coarse + (float)fineCents * 0.01f; }
     int voiceCount() const { return nVoices; }
@@ -170,7 +171,7 @@ private:
     Live prog;
     const float *P = eff;
     Voice V[MAXV];
-    int nVoices = 12, quality = 1;
+    int nVoices = 12, vLimit = MAXV, quality = 1;
     float sr = 44100.0f, tuneSemis = 0.0f;
     const float *tab = nullptr;
     uint32_t ageN = 0, noiseSeed = 0x2545F491u, lfoSeed = 0x9E3779B9u;
