@@ -2517,6 +2517,7 @@ void BrkEditor::resized()
     if (studio != nullptr && studio->isVisible()) {
         if (welcomeCard == nullptr && sized)
             winsize::remember("BRUTKASTEN", (double)s);
+        skinButton.setBounds(juce::roundToInt((float)BrkPanel::W * 0.82f * s), juce::roundToInt(18.0f * s), juce::roundToInt(58.0f * s), juce::roundToInt(20.0f * s));,
         return;
     }
     zoom.resized();                          /* (the panel\'s scale, or the zoomed section\'s) */
