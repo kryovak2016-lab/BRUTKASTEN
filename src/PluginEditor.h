@@ -1,148 +1,144 @@
-/* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (BRUTKASTEN) */
-/* The editor: BRUTKASTEN's front panel, drawn at 1960 x 690 and scaled to the window (drag the corner): the
- * PolyBrute 12's sections (MORPH, VCO 1, VCO 2, MIXER, STEINER, LADDER; MORPHEE and the RIBBON, the three envelopes,
- * the LFOs, the MATRIX, the EFFECTS), the strip under it (ARP, LOW SPLIT, VOICES, the display, the programs). Two skins:
- * NOIR and the original's champagne. No keys: played from MIDI. */
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 swtdr34mz (PUSTEKUCHEN) */
+/* The open case: eight woodwinds on velvet whose keys follow the notes, a dandelion clock that loses its seeds to the
+ * breath, below them the front. All parts are rendered 3D models (tools/design), this code only moves and lights them. */
 #pragma once
-#include "ui/Render.h"
-#include "TipsText.h"
-#include "ManualText.h"
 #include "PluginProcessor.h"
-#include "ui/Look.h"
+#include "Pictures.h"
+#include "SwtdKofi.h"
+#include "SwtdHelp.h"
+#include "SwtdWelcome.h"
 #include "SectionZoom.h"
-#include "Welcome.h"
-#include "../common/SwtdPicture.h"
 
-class StudioView;
-class BrkPanel : public juce::Component, private juce::Timer
+namespace pk_ui {
+class Panel;
+class Control : public juce::Component      /* a knob */
 {
 public:
-    static constexpr int W = 1610, H = 872;   /* (the PolyBrute 12's parts as the photo shows them, its pixels the units; swtdr34mz's layout) */
-    explicit BrkPanel(BrkProcessor &);
-    ~BrkPanel() override;
+    Control(Panel &p, int param);
     void paint(juce::Graphics &) override;
-
-    BrkProcessor &proc;
-    szoom::Sharp sharp;                      /* (the section zoom: the shown section drawn sharp) */
-    std::vector<szoom::Section> zoomSections();
-    std::function<void()> onStudio;              /* STUDIO: the mouse's view */
-    /* the layout's own check: every printed line against every control (a knob with its scale, a button's cap, an
-       LED, a display), and the controls against each other; empty: clean (tools/snapshot.cpp prints it) */
-    juce::StringArray layoutProblems();
-    std::vector<juce::Rectangle<float>> printedLines;   /* (the lines paintBackgroundRaw drew, for the check) */
-    std::vector<std::pair<juce::Rectangle<float>, juce::String>> printedLabels;   /* (and its legends' ink) */
-    static inline bool firstOrder = false;   /* (the MPC skin's renderer: the bands as written, it cuts its pages from them) */
-
-    /* what the display shows */
-    enum Page { P_HOME, P_PROGRAM, P_GLOBAL, P_SEQ };
-    struct Entry {
-        juce::String label;
-        std::function<int()> get;
-        std::function<void(int)> set;
-        int lo = 0, hi = 127;
-        std::function<juce::String(int)> text;
-    };
-    Page page = P_HOME;
-    int item = 0;
-    std::vector<Entry> entries() const;
-    void openPage(Page p, int at = 0);
-    void selectTurn(int d);
-    void valueTurn(int d);
-    void voiceMenu(juce::Rectangle<int> screen);   /* PARA / POLY 4 / POLY 8 (a right click on the display) */
-    void touch(int p);                           /* a parameter in hand */
-    void touchGlobal(juce::RangedAudioParameter *);
-    void entryMenu(juce::Rectangle<int> screen);
-    void programMenu(juce::Rectangle<int> screen);
-    void writeDialog();
-    void message(const juce::String &);          /* a line on the display for a moment */
-    juce::String valueText(int p, int v) const;
-    int bankOf(int program) const;               /* (banks of 16: factory 1.., your programs 1..) */
-    void gotoProgram(int index);
-
-    int bank = 0;
-    /* the skin (0 NOIR, 1 the original's champagne with walnut: one for all instances, as the window size), the side
-       the knobs edit (MORPH's A or B), the matrix slot the three knobs turn */
-    int skin = 0;
-    bool editB = false;
-    int matSel = 0;
-    int side(int p) const { return editB && p >= 0 && p < f5::NMORPH ? f5::bOf(p) : p; }
-    void setSkin(int s);
-    int fxSel = 0;
-    int seqPage = 0;
-    /* the matrix grid: 0 PRESETS, 1 MODS, 2 SEQUENCER; MODS: the page of eight destinations (keys 1-4); PRESETS: the bank */
-    int gridMode = 1, matPage = 0, presetBank = 0;
-    double tapAt = 0.0;
-    /* the panel's print (build() writes it, paintBackgroundRaw() draws it) */
-    struct Legend { float x, y; juce::String t; float size; bool ring; int align; };
-    std::vector<Legend> legends;
-    struct Glyph { juce::Rectangle<float> r; int what; };
-    std::vector<Glyph> glyphs;
-    juce::Rectangle<float> phoneKey;                             /* (the sequencer page the pads show: eight steps each) */                               /* EFFECT: the slot the knobs edit (0 A, 1 B), as on the OB-6 */
-    int shownParam = -1;
-    juce::RangedAudioParameter *shownGlobal = nullptr;
-    double shownAt = -10.0;
-    juce::String msg;
-    juce::Component *oledView = nullptr;
-
-    struct Live {
-        virtual ~Live() = default;
-        virtual void poll() = 0;
-    };
-
+    bool hitTest(int, int) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void mouseDrag(const juce::MouseEvent &) override;
+    void mouseUp(const juce::MouseEvent &) override;
+    void mouseDoubleClick(const juce::MouseEvent &) override;
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
+    void mouseEnter(const juce::MouseEvent &) override;
+    void mouseExit(const juce::MouseEvent &) override;
+    const int param; float drawn = -1;
+private:
+    void wear(int size);
+    Panel &panel; float start = 0; bool open = false; const float shade; juce::Image made; int madeFor = 0;
+};
+class Pearl : public juce::Component        /* a button of mother of pearl, lit from within */
+{
+public:
+    Pearl(Panel &p, int param, int value, juce::Point<int> at, juce::Rectangle<int> area);
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    bool on() const; void tick(float dt);
+    const int param, value;
+private:
+    Panel &panel; const juce::Point<int> centre; float glow = -1, shown = -1;
+};
+class Case : public juce::Component         /* the window: instruments, keys, light, flying seeds */
+{
+public:
+    explicit Case(Panel &p) : panel(p) { setOpaque(true); }
+    void paint(juce::Graphics &) override;
+    void mouseMove(const juce::MouseEvent &) override;
+    void mouseExit(const juce::MouseEvent &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void step(float dt);
+    void fit(int w, int h);
+    int who(juce::Point<int>) const;        /* the instrument there, -1: none */
+    float light(int i) const { return row[i].light; }
+    int flying() const { return (int)seeds.size(); }
+private:
+    enum { ROWS = 9 };      /* eight instruments and the dandelion */
+    struct Row { float light = -1, dlight = -1, key[14] {}, dkey[14] {}; int x0 = 0, y0 = 0, x1 = 0, y1 = 0; std::vector<int> kx; };
+    struct Seed { float x, y, vx, vy, turn, spin, size, t, life, wob; int pic; };
+    void draw(juce::Rectangle<int>);
+    void blow(float dt, float breath);
+    static void fingers(int inst, int note, bool closed[14]);
+    Panel &panel; Row row[ROWS]; pics::Rgb state[3]; std::vector<uint8_t> a, b, w; juce::Image out, seedPic; std::vector<Seed> seeds; float due = 0; int hover = -1; bool first = true; juce::Random rnd { 7 };
+};
+class Help : public swtd::HelpButton
+{
+public:
+    using swtd::HelpButton::HelpButton;
+    void paint(juce::Graphics &) override;
+};
+/* the looks: the rendered original, four painted ones (tools/design/skins.py) and the three BRUTKASTEN ones.
+   winds empty: the classic case pictures (winds0/1/2) are kept under the new panel. */
+struct Skin { const char *name, *file, *winds; };
+inline constexpr Skin SKINS[] = {
+    { "CLASSIC", "", "" },
+    { "OIL SLICK", "oil", "oil" },
+    { "CANDY", "candy", "candy" },
+    { "CRYSTAL ZEBRA", "crystal", "crystal" },
+    { "BONE & LACQUER", "bone", "bone" },
+    { "BRUTKASTEN RED", "brutk_red", "" },
+    { "BRUTKASTEN GREEN", "brutk_green", "" },
+    { "BRUTKASTEN RAINBOW", "brutk_rainbow", "" }
+};
+class SkinButton : public juce::Button
+{
+public:
+    SkinButton() : juce::Button("SKINS") { setMouseCursor(juce::MouseCursor::PointingHandCursor); }
+    void paintButton(juce::Graphics &, bool over, bool down) override;
+    juce::String label;
+};
+class Panel : public juce::Component, private juce::Timer
+{
+public:
+    static constexpr int W = 1500, H = 960;
+    explicit Panel(PustekuchenProcessor &);
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void step(int dir);
+    void askName();
+    juce::String at(juce::Point<int>) const;
+    juce::String soundName() const { const int in = juce::roundToInt(proc.value(pkp::INST)); if (in != proc.soundInst) return pkp::instName(in); const auto u = proc.userName(); return u.isNotEmpty() ? u : proc.getProgramName(proc.program); }
+    void fit(double scale, double near = 0);     /* near: the size under a section zoom, 0: none */
+    static std::vector<szoom::Section> sections();
+    void show(int p); void say(const juce::String &t, double ms = 1300);
+    void choose(int inst);                  /* the same again: back to the solo instrument */
+    void tick(float dt);
+    PustekuchenProcessor &proc;
+    juce::OwnedArray<Control> controls; juce::OwnedArray<Pearl> pearls;
+    Case window;
+    SkinButton skinButton; int skin = 0;
+    void setSkin(int n); void skinMenu();
+    static juce::String skinPicture(int skin, const char *part);
+    swtd::KofiButton kofi; Help help { "pustekuchen" };
+    struct Look { juce::Image back; std::vector<juce::Image> knob; int knobSize = 0; double px = 0; };      /* the front, made for one size */
+    const Look &look() const { return zoomed && closer.px > 0 ? closer : plain; }
+    juce::Image tag; juce::Typeface::Ptr face;
+private:
+    static void make(Look &, double s, int skin);
+    double lastS = 0, lastNear = 0;
+    Look plain, closer; bool zoomed = false;
+    void timerCallback() override;
+    void menu(); void done(bool keep);
+    juce::TextEditor entry; int shown = -1, lastSolo = pk::alive::A_BASS; juce::String seen, note; double noteEnd = 0, last = 0;
+};
+}
+class PustekuchenEditor : public juce::AudioProcessorEditor, private juce::Timer
+{
+public:
+    explicit PustekuchenEditor(PustekuchenProcessor &);
+    ~PustekuchenEditor() override;
+    void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff0b0a0a)); }
+    void resized() override;
+    void sharp() { stopTimer(); timerCallback(); timerCallback(); }
+    pk_ui::Panel panel;
+    szoom::Driver zoom;                      /* (after the panel: gone before it) */
+    juce::Component *welcomeCard() const { return card.get(); }
 private:
     void timerCallback() override;
-    void build();
-    void paintBackground(juce::Graphics &, float sc);
-    void paintBackgroundRaw(juce::Graphics &, float sc);
-    juce::Image sheen;                       /* (the lamp's reflection in the metal, at its density) */
-    float sheenDensity = 0.0f;
-    static constexpr float BAND_S = 0.0f, BAND_E = 0.0f;   /* (no bands moved: the panel as written) */
-    static float bandY(float y) { return y < BAND_S ? y + (BAND_E - BAND_S) : (y < BAND_E ? y - BAND_S : y); }
-    static float bandShift(float y) { return bandY(y) - y; }
-
-    f5ui::Look look;
-    std::vector<std::unique_ptr<juce::Component>> parts;
-    std::vector<Live *> live;
-    juce::Image background;
-    float backgroundScale = 0.0f;
-    std::vector<double> taps;
-    juce::Component::SafePointer<juce::AlertWindow> dialog;
-    std::unique_ptr<juce::FileChooser> chooser;
-    template <class T, class... A> T *add(A &&...a);
-    friend class Oled;
-};
-
-class BrkEditor : public juce::AudioProcessorEditor
-{
-public:
-    explicit BrkEditor(BrkProcessor &);
-    void resized() override;
-    bool sized = false;                      /* (resizes during the constructor keep nothing) */
-
-private:
-    BrkProcessor &proc;
-    juce::SharedResourcePointer<f5ui::UiResources> resources;   // (before the panel: freed after it)
-    /* the rendered knobs', buttons' and panels' pictures: freed with the last editor (no images left in statics when
-       the host unloads the plugin - FL Studio hung on closing otherwise) */
-    struct Rendered {
-        ~Rendered() { rvart::releaseRendered(); }
-    };
-    juce::SharedResourcePointer<Rendered> rendered;
-    BrkPanel panel;
-    szoom::Driver zoom{*this, panel, (float)BrkPanel::W, (float)BrkPanel::H, f5ui::col::legend, f5ui::col::legend, &panel.sharp};   /* (the section zoom) */
-    /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
-    swtd::Tips tips { this, "brutkasten", kTips };
-    swtd::ValueEntry values { this, tips };     /* Cmd/Ctrl-click a control: type its value */
-    swtd::HelpButton help { "brutkasten" };
-    /* the first start of a new player: the welcome card over everything (Welcome.h) */
-    std::unique_ptr<welcome::Card> welcomeCard;
-    std::unique_ptr<StudioView> studio;
-    std::unique_ptr<szoom::Driver> studioZoom;   /* (STUDIO's own section zoom; after studio: it goes first) */
-public:
-    void showView(int v);                    /* 0: the panel, 1: STUDIO */
-    ~BrkEditor() override;
-private:
-    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(BrkEditor)
+    std::unique_ptr<swtd::Tips> tips; std::unique_ptr<swtd::ValueEntry> values; std::unique_ptr<welcome::Card> card;
+    double wanted() const;
+    PustekuchenProcessor &proc; bool ready = false; double nearBefore = 0;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PustekuchenEditor)
 };
