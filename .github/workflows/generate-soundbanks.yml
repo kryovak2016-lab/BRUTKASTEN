@@ -1,0 +1,27 @@
+name: Generate Brutkasten Soundbanks
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/generate_soundbanks.py'
+
+jobs:
+  build-soundbanks:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Generate 180 Presets (Dark Matter + Dream Frequency)
+        run: python tools/generate_soundbanks.py
+
+      - name: Upload Soundbanks Zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: BRUTKASTEN-Soundbanks-180-Presets
+          path: build_soundbanks/
