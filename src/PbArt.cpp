@@ -47,20 +47,106 @@ void tri(Path &p, Point<float> a, Point<float> b, Point<float> c)
 } // namespace
 
 /* ---------------------------------------------------------------- skins --- */
-const char *const SKIN_NAME[NSKIN] = {"Original Blue", "Green", "Rainbow", "Red"};
+const char *const SKIN_NAME[NSKIN] = {"Original Blue", "Green", "Rainbow", "Red", "Platinum", "White & Pink",
+                                      "Blue, Pink & Black", "Custom Pimping", "Cyber Black & Green", "Custom Heat",
+                                      "Sunrise Orange & Purple", "Midas Gold Touch"};
 namespace
 {
 int curSkin = 0;
+float knobFx = 0.5f, knobFy = 0.5f;
+std::vector<std::pair<Rectangle<float>, bool>> areas;   /* (rectangle, dark) as drawn, for printAt */
+
 struct Theme {
     uint32 field, glow, trace, trace2, matrix, litBar;
+    uint32 accent;          /* the filter's and envelopes' blocks, 0: as the other fields */
+    uint32 coat[6];         /* the panel's gradient (the first three skins have their own) */
+    uint32 streak[3];       /* paint strokes over the coat, 0: none */
+    uint32 metal1, metal2;  /* the chassis */
+    uint32 env;             /* the VELO / DELAY strips */
+    bool light;             /* dark print */
+    bool whiteCaps;
+    bool names;             /* DR.KRYOVAK down the sides */
+    uint32 nameColour;
 };
 const Theme THEME[NSKIN] = {
-    {0x00000000, 0x00000000, 0x00000000, 0x00000000, 0xff2a3d51, 0xfff6f9ff},
-    {0x8c14180a, 0xffd8f0ff, 0xffc8ff3a, 0xffffffff, 0xd0182008, 0xffd8ff70},
-    {0x8a10121c, 0xffff2a36, 0xffff3040, 0xff6fe9ff, 0xd0141826, 0xffff5560},
-    {0x80200205, 0xffff9a2e, 0xff35f0e6, 0xffff4a4a, 0xd0300508, 0xffff9a2e},
+    {0x00000000, 0x00000000, 0x00000000, 0x00000000, 0xff2a3d51, 0xfff6f9ff, 0, {}, {}, 0, 0, 0xff23282e, false, false, false, 0},
+    {0x8c14180a, 0xffd8f0ff, 0xffc8ff3a, 0xffffffff, 0xd0182008, 0xffd8ff70, 0, {}, {}, 0xff41464d, 0xff121418, 0xff23282e, false, false, false, 0},
+    {0x8a10121c, 0xffff2a36, 0xffff3040, 0xff6fe9ff, 0xd0141826, 0xffff5560, 0, {}, {}, 0xff41464d, 0xff121418, 0xff23282e, false, false, false, 0},
+    {0x80200205, 0xffff9a2e, 0xff35f0e6, 0xffff4a4a, 0xd0300508, 0xffff9a2e, 0, {}, {}, 0xff41464d, 0xff121418, 0xff23282e, false, true, false, 0},
+    /* 4 platinum */
+    {0x66ffffff, 0xffff7a1e, 0xffff8a2a, 0xffa050ff, 0xd8d6d8dc, 0xffff8a2a, 0,
+     {0xffd9dbde, 0xffaeb2b8, 0xffeceef0, 0xffa4a8ae, 0xffcfd2d6, 0xff9ca0a6}, {}, 0xff5a2a86, 0xff190b30, 0xff8b8f95, true, true, false, 0},
+    /* 5 white and pink */
+    {0xaaf4f7fa, 0xffff28c8, 0xffff2ec4, 0xffff9ae4, 0xe6eef2f6, 0xffff3ccc, 0,
+     {0xffffffff, 0xfff4f6f9, 0xffffffff, 0xffeef1f5, 0xffffffff, 0xfff2f4f8}, {0xff00c8b4, 0xffd8ee10, 0xff1478a0}, 0xffe9edf2, 0xffb4bcc8, 0xffc3c9d2, true, false, false, 0},
+    /* 6 blue, pink and black */
+    {0x6605081e, 0xffff20e0, 0xffff2ec8, 0xff9a40ff, 0xd0081250, 0xffffffff, 0,
+     {0xff0a1878, 0xff1038c8, 0xff1450e0, 0xff0c2cb0, 0xff0a1c80, 0xff050c48}, {}, 0xff1c1650, 0xff05040f, 0xff0a1038, false, false, false, 0},
+    /* 7 custom pimping */
+    {0xee12171a, 0xffff3a1a, 0xff46c8ff, 0xffff6a30, 0xf0dfe4e8, 0xffff4a30, 0xf297f50a,
+     {0xffdfe4e8, 0xffc3cad2, 0xffe8ecef, 0xffb8c0c8, 0xffd8dde2, 0xffc0c8d0}, {0xff8cf000, 0xffb6ff20, 0xff62d800}, 0xff30363e, 0xff0c0e12, 0xff1a2226, true, false, true, 0xff38d8ff},
+    /* 8 cyber black and green */
+    {0xc0050807, 0xff2cff70, 0xff20ffb0, 0xff18c8d8, 0xe0040806, 0xff50ff80, 0,
+     {0xff101416, 0xff040606, 0xff0c1210, 0xff020303, 0xff0a0f0e, 0xff050707}, {0xffff6a1a, 0xff2098ff, 0xff9a40ff}, 0xff1c3a3a, 0xff040c0c, 0xff101816, false, false, false, 0},
+    /* 9 custom heat */
+    {0xaaf1f2f4, 0xff10e8ff, 0xff20e0ff, 0xffff8a10, 0xe6e8eaee, 0xff20e8ff, 0xf2ff6a00,
+     {0xfff4f4f6, 0xffdfe1e6, 0xfff8f8fa, 0xffd6d9e0, 0xffeeeff2, 0xffdcdee4}, {0xff3a0c86, 0xffff6a00, 0xff4a14a0}, 0xff33363e, 0xff0e0f13, 0xff30106e, true, false, true, 0xffff7a10},
+    /* 10 sunrise */
+    {0x6612041c, 0xffff1e8c, 0xffff2ea0, 0xff30d8ff, 0xd0280a3a, 0xffff3c98, 0,
+     {0xff3a0c58, 0xff66187a, 0xff9a2870, 0xffd25a3c, 0xfff0842a, 0xffc0501e}, {}, 0xff4a4650, 0xff141018, 0xff240a30, false, false, false, 0},
+    /* 11 Midas gold */
+    {0x55140c00, 0xfff4f6ff, 0xffffffff, 0xffffe6a0, 0xd0382806, 0xffffffff, 0,
+     {0xff5c420c, 0xffa87c1c, 0xffc8a038, 0xff8c6410, 0xffb48c28, 0xff4c340a}, {}, 0xff4c4a46, 0xff121212, 0xff2a1e06, false, false, false, 0},
 };
 const Theme &theme() { return THEME[curSkin]; }
+
+/* the knobs' colours by their place (blue / pink / black and Midas), 0: black caps */
+uint32 capTint()
+{
+    const float x = knobFx, y = knobFy;
+    if (curSkin == 6) {
+        const uint32 pink = 0xffff1ee0, cyan = 0xff10d8f0, yellow = 0xfff6ee10;
+        if (x > 0.87f) return cyan;
+        if (x > 0.68f && y < 0.40f) return cyan;
+        if (x > 0.68f && y < 0.58f) return x > 0.80f ? cyan : yellow;
+        if (y > 0.64f) return yellow;
+        if (x < 0.14f) return y > 0.42f ? yellow : pink;
+        if (y > 0.54f) return yellow;
+        if (y > 0.36f && x < 0.34f) return cyan;
+        if (y > 0.25f && x < 0.20f) return cyan;
+        return pink;
+    }
+    if (curSkin == 11) {
+        const uint32 c[3] = {0xff58e020, 0xfff07808, 0xff14508c};
+        const int col = (int)(x * 17.0f), row = (int)(y * 9.0f);
+        return c[(col + 2 * row) % 3];
+    }
+    return 0;
+}
+
+void streaks(Graphics &g, Rectangle<float> r)
+{
+    if (theme().streak[0] == 0)
+        return;
+    Random rnd(31 + curSkin);
+    const float w = r.getWidth(), h = r.getHeight();
+    const bool bold = curSkin == 7 || curSkin == 9;
+    const int n = bold ? 14 : 26;
+    for (int i = 0; i < n; i++) {
+        const Point<float> a(r.getX() + w * (rnd.nextFloat() * 0.95f - 0.1f), r.getY() + h * (0.15f + rnd.nextFloat() * 0.95f));
+        const float len = w * (bold ? 0.2f + 0.3f * rnd.nextFloat() : 0.1f + 0.22f * rnd.nextFloat());
+        const Point<float> b(a.x + len, a.y - len * (0.3f + 0.35f * rnd.nextFloat()));
+        const float thick = h * (bold ? 0.018f + 0.035f * rnd.nextFloat() : 0.004f + 0.012f * rnd.nextFloat());
+        const Point<float> mid((a.x + b.x) * 0.5f + len * 0.08f, (a.y + b.y) * 0.5f + len * 0.1f);
+        Path p;
+        p.startNewSubPath(a);
+        p.quadraticTo(mid.translated(-thick * 0.5f, -thick), b);
+        p.quadraticTo(mid.translated(thick * 0.5f, thick), a);
+        p.closeSubPath();
+        g.setColour(Colour(theme().streak[i % 3]).withAlpha(0.95f));
+        g.fillPath(p);
+    }
+}
 
 void skinCoat(Graphics &g, Rectangle<float> r)
 {
@@ -77,10 +163,13 @@ void skinCoat(Graphics &g, Rectangle<float> r)
         const uint32 c[] = {0xff8a93b8, 0xff20b8d8, 0xff3a62d8, 0xffb048c8, 0xffe85a6a, 0xffe8c840, 0xff30c8b0, 0xffc060b0};
         for (int i = 0; i < 8; i++)
             cg.addColour(i / 7.0, Colour(c[i]));
-    } else {
+    } else if (curSkin == 3) {
         cg.addColour(0.0, Colour(0xff8c1016));
         cg.addColour(0.5, Colour(0xff6e080e));
         cg.addColour(1.0, Colour(0xff3c0306));
+    } else {
+        for (int i = 0; i < 6; i++)
+            cg.addColour(i / 5.0, Colour(theme().coat[i]));
     }
     g.setGradientFill(cg);
     g.fillRect(r);
@@ -95,26 +184,75 @@ void skinCoat(Graphics &g, Rectangle<float> r)
             g.fillEllipse(Rectangle<float>(rad * 2.0f, rad * 2.0f).withCentre(p));
         }
     }
+    if (curSkin == 4 || curSkin == 11) {   /* brushed metal */
+        Random rnd(77);
+        for (int i = 0; i < 420; i++) {
+            const float y = r.getY() + rnd.nextFloat() * r.getHeight();
+            g.setColour((rnd.nextBool() ? Colours::white : Colours::black).withAlpha(0.05f));
+            g.fillRect(r.getX(), y, r.getWidth(), 0.8f);
+        }
+    }
+    streaks(g, r);
+}
+
+/* DR.KRYOVAK down the left cheek, and in katakana down the right one */
+void sideName(Graphics &g, Rectangle<float> r, bool right)
+{
+    g.setColour(Colour(theme().nameColour));
+    if (!right) {
+        Graphics::ScopedSaveState ss(g);
+        g.addTransform(AffineTransform::rotation(-MathConstants<float>::halfPi, r.getCentreX(), r.getCentreY()));
+        g.setFont(f5ui::logoFont(true, 34.0f));
+        g.drawText("DR.KRYOVAK", Rectangle<float>(r.getHeight() * 0.8f, r.getWidth()).withCentre(r.getCentre()), Justification::centred, false);
+        return;
+    }
+    const juce_wchar kana[] = {0x30C9, 0x30AF, 0x30BF, 0x30FC, 0x30FB, 0x30AF, 0x30EA, 0x30AA, 0x30F4, 0x30A1, 0x30AF};
+    const float step = 36.0f, top = r.getCentreY() - step * 5.5f;
+    g.setFont(Font(FontOptions(30.0f, Font::bold)));
+    for (int i = 0; i < 11; i++) {
+        auto cell = Rectangle<float>(r.getWidth(), step).withCentre({r.getCentreX(), top + step * ((float)i + 0.5f)});
+        if (kana[i] == 0x30FC)   /* (the long mark stands upright in vertical writing) */
+            g.fillRoundedRectangle(Rectangle<float>(4.0f, step * 0.75f).withCentre(cell.getCentre()), 2.0f);
+        else
+            g.drawText(String::charToString(kana[i]), cell, Justification::centred, false);
+    }
 }
 } // namespace
 
 int skin() { return curSkin; }
 Colour matrixColour() { return Colour(theme().matrix); }
+Colour envColour() { return Colour(theme().env); }
 void setSkin(int s) { curSkin = jlimit(0, NSKIN - 1, s); }
+void knobAt(float fx, float fy)
+{
+    knobFx = fx;
+    knobFy = fy;
+}
+void noteArea(Rectangle<float> r, bool dark) { areas.push_back({r, dark}); }
+Colour printAt(Point<float> p)
+{
+    if (!theme().light)
+        return col::print;
+    for (auto it = areas.rbegin(); it != areas.rend(); ++it)
+        if (it->first.contains(p))
+            return it->second ? col::print : col::ink;
+    return col::ink;
+}
 
 void chassis(Graphics &g, Rectangle<float> r, int seed)
 {
     Graphics::ScopedSaveState ss(g);
     g.reduceClipRegion(r.getSmallestIntegerContainer());
-    g.setGradientFill(ColourGradient(Colour(0xff41464d), r.getX(), r.getY(), Colour(0xff121418), r.getRight(), r.getBottom(), false));
+    g.setGradientFill(ColourGradient(Colour(theme().metal1), r.getX(), r.getY(), Colour(theme().metal2), r.getRight(), r.getBottom(), false));
     g.fillRect(r);
     const bool tall = r.getHeight() > r.getWidth();
     const float len = tall ? r.getHeight() : r.getWidth(), wid = tall ? r.getWidth() : r.getHeight();
     auto pt = [&](float along, float across) {
         return tall ? Point<float>(r.getX() + across, r.getY() + along) : Point<float>(r.getX() + along, r.getY() + across);
     };
+    const bool named = theme().names && tall;
     Random rnd(seed);
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < (named ? 0 : 6); i++) {
         const float a = rnd.nextFloat() * len * 0.7f, l = len * (0.12f + 0.22f * rnd.nextFloat());
         const float x = wid * (0.18f + 0.55f * rnd.nextFloat()), dx = wid * 0.2f;
         Path p;
@@ -129,6 +267,8 @@ void chassis(Graphics &g, Rectangle<float> r, int seed)
         g.strokePath(p, PathStrokeType(1.6f));
         g.fillEllipse(Rectangle<float>(5.0f, 5.0f).withCentre(pt(a, x)));
     }
+    if (named)
+        sideName(g, r, r.getX() > 1.0f);
     for (float a : {14.0f, len - 14.0f}) {   /* screws */
         const auto p = pt(a, wid * 0.5f);
         g.setColour(Colour(0xff9aa0a8));
@@ -140,6 +280,7 @@ void chassis(Graphics &g, Rectangle<float> r, int seed)
 
 void coat(Graphics &g, Rectangle<float> r)
 {
+    areas.clear();
     if (curSkin != 0) {
         skinCoat(g, r);
         return;
@@ -159,8 +300,11 @@ void coat(Graphics &g, Rectangle<float> r)
 
 void field(Graphics &g, Rectangle<float> r, Colour fill, const String &name, Colour stripe, bool rim, float tabCx)
 {
-    g.setColour(curSkin == 0 ? fill : Colour(theme().field));
+    const bool accent = theme().accent != 0 && (name.startsWith("STEINER") || name.endsWith(" ENV"));
+    const Colour paint = curSkin == 0 ? fill : Colour(accent ? theme().accent : theme().field);
+    g.setColour(paint);
     g.fillRect(r);
+    noteArea(r, !theme().light || (paint.getAlpha() > 200 && paint.getPerceivedBrightness() < 0.4f));
     /* a faint sheen of the lamp in the coat of the field, the edge a hair darker */
     g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.035f), r.getX(), r.getY(), Colours::white.withAlpha(0.0f), r.getRight(), r.getBottom(), false));
     g.fillRect(r);
@@ -405,7 +549,7 @@ void knobPrint(Graphics &g, Rectangle<float> comp, int style, bool zero, int see
     const float s = jmin(comp.getWidth(), comp.getHeight());
     switch (style) {
     case 0:
-    case 1: ticks(g, c, s * 0.305f, s * 0.385f, style == 1 ? Colour(0xfff1f3f5) : col::print, zero); break;
+    case 1: ticks(g, c, s * 0.305f, s * 0.385f, curSkin != 0 ? printAt(c) : style == 1 ? Colour(0xfff1f3f5) : col::print, zero); break;
     case 2:
     case 4: dial(g, c, s * 0.47f); break;
     case 3: {
@@ -427,7 +571,7 @@ void knob(Graphics &g, Rectangle<float> comp, float ang, int style, int seed, fl
     const auto c = comp.getCentre();
     const float s = jmin(comp.getWidth(), comp.getHeight());
     if (curSkin != 0) {
-        const Colour gl(theme().glow);
+        const Colour gl(curSkin == 6 ? Colour(capTint()) : Colour(theme().glow));
         const float R = s * (style == 2 || style == 3 ? 0.33f : 0.32f);
         for (int i = 3; i >= 1; i--) {
             g.setColour(gl.withAlpha(0.13f));
@@ -437,7 +581,18 @@ void knob(Graphics &g, Rectangle<float> comp, float ang, int style, int seed, fl
         g.drawEllipse(Rectangle<float>(R * 2.0f, R * 2.0f).withCentre(c), 2.2f);
     }
     switch (style) {
-    case 0: faceted(g, c, s * 0.295f, ang, curSkin == 3, seed, wear); break;
+    case 0: faceted(g, c, s * 0.295f, ang, theme().whiteCaps, seed, wear);
+        if (const uint32 t = capTint(); t != 0) {   /* a coloured cap, its line drawn again */
+            const float R = s * 0.215f;
+            g.setGradientFill(ColourGradient(Colour(t).brighter(0.25f), c.x - R, c.y - R, Colour(t).darker(0.35f), c.x + R, c.y + R, false));
+            g.fillEllipse(Rectangle<float>(R * 2.0f, R * 2.0f).withCentre(c));
+            const Point<float> d(std::sin(ang), -std::cos(ang));
+            g.setColour(Colours::black.withAlpha(0.6f));
+            g.drawLine(Line<float>(c + d * (R * 0.2f), c + d * (R * 1.15f)), 4.0f);
+            g.setColour(Colours::white);
+            g.drawLine(Line<float>(c + d * (R * 0.2f), c + d * (R * 1.15f)), 2.0f);
+        }
+        break;
     case 1: faceted(g, c, s * 0.295f, ang, true, seed, wear); break;
     case 2: silver(g, c, s * 0.31f, ang, seed); break;
     case 3: silver(g, c, s * 0.29f, ang, seed); break;
@@ -659,12 +814,13 @@ void logo(Graphics &g, Rectangle<float> r)
     auto bold = f5ui::logoFont(true, r.getHeight() * 0.86f), thin = f5ui::logoFont(false, r.getHeight() * 0.86f);
     const float w1 = f5ui::textWidth(bold, "BRUT"), w2 = f5ui::textWidth(thin, "KASTEN"), x0 = r.getX(), gap = r.getHeight() * 0.06f;
     auto line = Rectangle<float>(x0, r.getY(), w1 + w2 + gap + 8.0f, r.getHeight() * 0.8f);
-    g.setColour(col::print);
+    const Colour print = printAt({r.getX() + 60.0f, r.getCentreY()});
+    g.setColour(print);
     g.setFont(bold);
     g.drawText("BRUT", line, Justification::centredLeft, false);
     g.setFont(thin);
     g.drawText("KASTEN", line.withTrimmedLeft(w1 + gap), Justification::centredLeft, false);
-    g.setColour(col::printDim);
+    g.setColour(curSkin == 0 ? col::printDim : print.withAlpha(0.75f));
     g.setFont(f5ui::font(Face::label, r.getHeight() * 0.17f));
     g.drawText("POLYPHONIC MORPHING SYNTHESIZER", Rectangle<float>(x0 + 2.0f, r.getY() + r.getHeight() * 0.8f, w1 + w2 + gap, r.getHeight() * 0.22f), Justification::centredLeft, false);
 }
