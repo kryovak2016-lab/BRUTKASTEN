@@ -11,6 +11,7 @@
 #include "StudioView.h"
 #include "ui/P6Parts.h"
 #include "ui/Render.h"
+#include "../common/SwtdPicture.h"
 
 using namespace f5ui;
 using namespace f5;
@@ -1443,6 +1444,7 @@ std::vector<Panel::Entry> Panel::entries() const
             es.push_back(e);
         };
         gp("quality", "Quality (CPU)");
+        gp("voice_limit", "Voice Limit (CPU)");
         gp("host_sync", "Host Sync");
         gp("warmup", "Warm-Up on start");
         gp("transpose", "Transpose");
@@ -1594,10 +1596,26 @@ void Panel::voiceMenu(juce::Rectangle<int> screen)
     m.addSectionHeader("VOICES");
     m.addItem(1, "12 voices (as the PolyBrute 12)", true, vc == VC_12);
     m.addItem(2, "24 voices", true, vc == VC_24);
+    {   /* VOICE LIMIT: the instrument's (kept with the project), not a sound's; also on the GLOBALS page */
+        juce::PopupMenu vl;
+        const int cap = (int)std::lround(proc.apvts.getRawParameterValue("voice_limit")->load());
+        vl.addItem(100 + MAXV, "Off", true, cap >= MAXV);
+        for (int k = MAXV - 1; k >= 1; k--)
+            vl.addItem(100 + k, juce::String(k) + (k == 1 ? " voice" : " voices"), true, cap == k);
+        m.addSeparator();
+        m.addSubMenu("Voice limit (less CPU)", vl);
+    }
     juce::Component::SafePointer<Panel> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(screen).withMinimumWidth(220), [self](int r) {
         if (!self || r <= 0)
             return;
+        if (r > 100) {
+            auto *q = self->proc.apvts.getParameter("voice_limit");
+            swtd::gestureBegin(q);
+            q->setValueNotifyingHost(q->convertTo0to1((float)(r - 100)));
+            swtd::gestureEnd(q);
+            return;
+        }
         self->proc.setValue(P_VOICES, r == 2 ? VC_24 : VC_12);
         self->touch(P_VOICES);
     });
@@ -1619,10 +1637,13 @@ void Panel::programMenu(juce::Rectangle<int> screen)
         m.addItem(-1, "(WRITE keeps the sound as a program of your own)", false, false);
     m.addSeparator();
     m.addItem(900000, "MPE (each note its own bend, pressure, slide)", true, proc.mpeOn.load());
+    proc.mpeSlide.addTo(m, 900100, proc.mpeOn.load());
     juce::Component::SafePointer<Panel> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(screen).withMinimumWidth(260), [self](int r) {
         if (self && r == 900000)
             self->proc.mpeOn = !self->proc.mpeOn.load();
+        else if (self && self->proc.mpeSlide.handle(r, 900100))
+            ;
         else if (self && r > 0)
             self->gotoProgram(r - 1);
     });
@@ -1673,7 +1694,7 @@ constexpr Fld FIELDS[] = {
 };
 constexpr float LIP = 846;                      /* the walnut lip along the front */
 constexpr float BAND = 552;                     /* the blue band under the fields (in the photo's places): the ribbon, STUDIO, PHONE */
-/* the layout (Tom's drawing): on top the sound as on the original (POLYPHONY to LFO 3, a little air between its parts), the
+/* the layout (swtdr34mz's drawing): on top the sound as on the original (POLYPHONY to LFO 3, a little air between its parts), the
    master knobs in a column on the right; under it EFFECTS, MOTION REC with SEQ / ARP, the display over the matrix, MORPHEE
    upright in the corner; the ribbon, STUDIO, PHONE along the front. Parts are placed where the photo has them, then
    moved by their part's offset (0-5 the top row's parts, 6 EFFECTS, 7 MOTION REC, 8 SEQ / ARP, 9 the display); the
@@ -1694,13 +1715,28 @@ inline juce::Rectangle<float> mapRect(juce::Rectangle<float> a) { const int r = 
 constexpr float KS = 74;                        /* a knob's place: its body and its scale */
 } // namespace L
 
-void Panel::setSkin(int) {}
+/* the chosen skin, one for all instances, kept like the window size */
+static juce::File skinFile()
+{
+    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("BRUTKASTEN").getChildFile("skin.txt");
+}
+
+void Panel::setSkin(int s)
+{
+    pb::setSkin(s);
+    skin = pb::skin();
+    background = juce::Image();          /* (drawn again in the new colours) */
+    sharp.cache = {};
+    repaint();
+}
+
 
 void Panel::build()
 {
     using juce::Rectangle;
     using namespace L;
-    skin = 0;
+    pb::setSkin(skinFile().loadFileAsString().getIntValue());   /* (no file yet: 0, the original) */
+    skin = pb::skin();
     legends.clear();
     glyphs.clear();
     /* a knob, fader and key edit the side MORPH's key chose (A, or B while MORPH is lit) */
@@ -2096,6 +2132,24 @@ void Panel::build()
         key(mid + 28.0f, 800, [this, mid] { proc.remote.showPanel(*this, juce::Rectangle<int>(40, 15).withCentre({(int)(mid + 28.0f), 800})); }, [this] { return proc.remote.isEnabled(); }, 40, 15);
         lab(mid + 28.0f, 817, "Phone", 9.5f);
         phoneKey = Rectangle<float>(40, 15).withCentre({mid + 28.0f, 800});
+        key(mid + 84.0f, 800, [this, mid] {
+            juce::PopupMenu m;
+            m.setLookAndFeel(&look);
+            m.addSectionHeader("SKINS");
+            for (int i = 0; i < pb::NSKIN; i++)
+                m.addItem(i + 1, pb::SKIN_NAME[i], true, i == skin);
+            const auto at = juce::Rectangle<int>(40, 15).withCentre({(int)(mid + 84.0f), 800});
+            juce::Component::SafePointer<Panel> self(this);
+            m.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(localAreaToGlobal(at)).withMinimumWidth(160), [self](int r) {
+                if (self == nullptr || r <= 0)
+                    return;
+                self->setSkin(r - 1);
+                const auto f = skinFile();
+                f.getParentDirectory().createDirectory();
+                f.replaceWithText(juce::String(r - 1));
+            });
+        }, [this] { return skin != 0; }, 40, 15);
+        lab(mid + 84.0f, 817, "Skins", 9.5f);
     }
 }
 
@@ -2164,7 +2218,7 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
     }
     {   /* the matrix's frame and its rows' names */
         auto m = Rectangle<float>(MX0 - 4.0f, 653, 2.0f * HALFW + MGAP + 8.0f, 177);
-        g.setColour(Colour(0xff2a3d51));
+        g.setColour(pb::matrixColour());
         g.fillRect(m);
         g.setColour(pb::col::print.withAlpha(0.75f));
         g.drawRect(m, 1.2f);
@@ -2220,6 +2274,11 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         const float tw = textWidth(f, l.t);
         auto r = l.align == 1 ? Rectangle<float>(l.x, l.y - l.size * 0.6f, tw + 2.0f, l.size * 1.2f)
                               : Rectangle<float>(tw + 4.0f, l.size * 1.2f).withCentre({l.x + (l.ring ? 4.0f : 0.0f), l.y});
+        g.setFont(f);
+        if (skin != 0) {   /* (a dark shadow: readable on the bright skins) */
+            g.setColour(Colours::black.withAlpha(0.85f));
+            g.drawText(l.t, r.translated(0.9f, 1.1f), l.align == 1 ? Justification::centredLeft : Justification::centred, false);
+        }
         g.setColour(pb::col::print);
         g.setFont(f);
         g.drawText(l.t, r, l.align == 1 ? Justification::centredLeft : Justification::centred, false);
@@ -2266,6 +2325,11 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         pb::castShadows(g, casters, pan);
     }
     /* the cheeks and the walnut lip, the maker's tag on it */
+    if (skin != 0) {
+        pb::chassis(g, Rectangle<float>(0, 0, 44, (float)H), 11);
+        pb::chassis(g, Rectangle<float>((float)W - 64.0f, 0, 64, (float)H), 23);
+        pb::chassis(g, Rectangle<float>(44, LIP, (float)W - 108.0f, (float)H - LIP), 31);
+    } else {
     p6p::drawWoodCheek(g, Rectangle<float>(0, 0, 44, (float)H), false, 11);
     p6p::drawWoodCheek(g, Rectangle<float>((float)W - 64.0f, 0, 64, (float)H), true, 23);
     {
@@ -2273,6 +2337,7 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         Graphics::ScopedSaveState ss(g);
         g.addTransform(AffineTransform::rotation(-MathConstants<float>::halfPi, lip.getCentreX(), lip.getCentreY()));
         p6p::drawWoodCheek(g, Rectangle<float>(lip.getHeight(), lip.getWidth()).withCentre(lip.getCentre()), false, 31);
+    }
     }
     g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.5f), 0.0f, LIP, Colours::black.withAlpha(0.0f), 0.0f, LIP + 6.0f, false));
     g.fillRect(Rectangle<float>(44, LIP, (float)W - 108.0f, 6.0f));
@@ -2310,7 +2375,7 @@ void Panel::paint(juce::Graphics &g)
     float full = sharp.full(sc);
     if (sharp.remake(background, backgroundScale, full)) {
         backgroundScale = full;
-        background = juce::Image(juce::Image::RGB, juce::jmax(1, (int)std::ceil(W * full)), juce::jmax(1, (int)std::ceil(H * full)), true);
+        background = swtd::picture(juce::Image::RGB, juce::jmax(1, (int)std::ceil(W * full)), juce::jmax(1, (int)std::ceil(H * full)), true);
         juce::Graphics bg(background);
         bg.addTransform(juce::AffineTransform::scale(full));
         paintBackground(bg, full);
@@ -2321,6 +2386,8 @@ void Panel::paint(juce::Graphics &g)
 
 void Panel::timerCallback()
 {
+    if (skin != pb::skin())
+        setSkin(pb::skin());
     for (auto *l : live)
         l->poll();
     /* (a moment's message gone: home again) */
@@ -2451,7 +2518,7 @@ juce::StringArray BrkPanel::layoutProblems()
 {
     juce::StringArray out;
     {   /* (the background drawn once: its lines recorded) */
-        juce::Image im(juce::Image::RGB, 8, 8, true);
+        juce::Image im = swtd::picture(juce::Image::RGB, 8, 8, true);
         juce::Graphics g(im);
         g.addTransform(juce::AffineTransform::scale(8.0f / (float)W));
         paintBackgroundRaw(g, 1.0f);
