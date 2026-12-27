@@ -80,6 +80,7 @@ public:
         /* the PolyBrute's knob: its body (all that does not turn) drawn once at this size and skin, the white line on it */
         const float pos = juce::jlimit(0.0f, 1.0f, shownPos), ang = -2.36f + pos * 4.72f;
         if (pstyle >= 0) {
+            pb::knobAt((float)getBounds().getCentreX() / (float)BrkPanel::W, (float)getBounds().getCentreY() / (float)BrkPanel::H);
             pb::knob(g, getLocalBounds().toFloat(), -2.618f + pos * 5.236f, pstyle, 1 + getX() * 7 + getY() * 131, wear);
             return;
         }
@@ -2199,8 +2200,9 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
     /* the black parts of the envelopes (VELO, DELAY) */
     for (float y : {65.0f, 225.0f, 380.0f}) {
         auto r = mapRect(Rectangle<float>(1022, y + 13.0f, 58, (y < 100 ? 220.0f : y < 300 ? 375.0f : 527.0f) - y - 13.0f));
-        g.setColour(Colour(0xff23282e));
+        g.setColour(pb::envColour());
         g.fillRect(r);
+        pb::noteArea(r, pb::envColour().getPerceivedBrightness() < 0.4f);
     }
     /* the thin lines: the grey block's parts, GLIDE / MORPH, the mixer's thirds, the effects' parts */
     for (float y : {134.5f, 202.5f, 281.5f})
@@ -2214,9 +2216,9 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
     {
         Graphics::ScopedSaveState ss(g);   /* (the effects' boxed names, in the photo's places) */
         g.addTransform(AffineTransform::translation(DX[6], DY[6]));
-        pb::box(g, Rectangle<float>(2033, 167, 64, 13), "Modulation", 9.0f, pb::col::print);
-        pb::box(g, Rectangle<float>(2180, 159, 40, 12), "Delay", 9.0f, pb::col::print);
-        pb::box(g, Rectangle<float>(2177, 244, 46, 12), "Reverb", 9.0f, pb::col::print);
+        pb::box(g, Rectangle<float>(2033, 167, 64, 13), "Modulation", 9.0f, pb::printAt({2065.0f + DX[6], 173.0f + DY[6]}));
+        pb::box(g, Rectangle<float>(2180, 159, 40, 12), "Delay", 9.0f, pb::printAt({2200.0f + DX[6], 165.0f + DY[6]}));
+        pb::box(g, Rectangle<float>(2177, 244, 46, 12), "Reverb", 9.0f, pb::printAt({2200.0f + DX[6], 250.0f + DY[6]}));
     }
     {
         Graphics::ScopedSaveState ss(g);   /* (the display block, in the photo's places) */
@@ -2226,6 +2228,7 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         g.fillRoundedRectangle(d.translated(1.0f, 2.0f), 5.0f);
         g.setColour(Colour(0xff26282b));
         g.fillRoundedRectangle(d, 5.0f);
+        pb::noteArea(d.translated(DX[9], DY[9]), true);
         auto bez = Rectangle<float>(1756, 58, 226, 82);
         g.setColour(Colour(0xff0d0e0f));
         g.fillRoundedRectangle(bez, 3.0f);
@@ -2234,7 +2237,8 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         auto m = Rectangle<float>(MX0 - 4.0f, 653, 2.0f * HALFW + MGAP + 8.0f, 177);
         g.setColour(pb::matrixColour());
         g.fillRect(m);
-        g.setColour(pb::col::print.withAlpha(0.75f));
+        pb::noteArea(m, pb::matrixColour().getPerceivedBrightness() < 0.4f);
+        g.setColour(pb::printAt(m.getCentre()).withAlpha(0.75f));
         g.drawRect(m, 1.2f);
         printedLines.push_back(m.withHeight(1.2f));
         printedLines.push_back(m.withY(m.getBottom() - 1.2f).withHeight(1.2f));
@@ -2256,7 +2260,7 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         const char *rows[12] = {"VCF Env", "Mod Env", "Voices", "LFO 1", "LFO 2", "LFO 3", "Key / Seq", "Velocity", "Aftertouch", "Wheel + X", "Ribbon + Y", "Exp 2 + Z"};
         for (int i = 0; i < 12; i++) {
             const float y = padCentre(i, 0).y, x0 = MX0 + (float)(i / 6) * (HALFW + MGAP);
-            g.setColour(pb::col::print);
+            g.setColour(pb::printAt({x0 + 30.0f, y}));
             g.drawEllipse(Rectangle<float>(14, 14).withCentre({x0 + 8.0f, y}), 0.9f);
             g.setFont(font(Face::label, 9.5f).boldened());
             g.drawText(String::charToString((juce_wchar)('A' + i)), Rectangle<float>(14, 14).withCentre({x0 + 8.0f, y}), Justification::centred, false);
@@ -2276,12 +2280,12 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
     /* the wheels' surround, the glyphs, the legends */
     for (auto &gl : glyphs) {
         if (gl.what == 100) {
-            g.setColour(pb::col::printDim);
+            g.setColour(pb::printAt(gl.r.getCentre()).withAlpha(0.75f));
             g.drawLine(gl.r.getX(), gl.r.getY(), gl.r.getRight(), gl.r.getY(), 0.9f);
             g.drawLine(gl.r.getX(), gl.r.getY() - 3.0f, gl.r.getX(), gl.r.getY(), 0.9f);
             g.drawLine(gl.r.getRight(), gl.r.getY() - 3.0f, gl.r.getRight(), gl.r.getY(), 0.9f);
         } else
-            pb::glyph(g, gl.r, gl.what, pb::col::print);
+            pb::glyph(g, gl.r, gl.what, pb::printAt(gl.r.getCentre()));
     }
     for (auto &l : legends) {
         auto f = font(Face::label, l.size);   /* (the original's light print: regular weight) */
@@ -2289,15 +2293,16 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         auto r = l.align == 1 ? Rectangle<float>(l.x, l.y - l.size * 0.6f, tw + 2.0f, l.size * 1.2f)
                               : Rectangle<float>(tw + 4.0f, l.size * 1.2f).withCentre({l.x + (l.ring ? 4.0f : 0.0f), l.y});
         g.setFont(f);
-        if (skin != 0) {   /* (a dark shadow: readable on the bright skins) */
+        const Colour print = pb::printAt(r.getCentre());
+        if (skin != 0 && print == pb::col::print) {   /* (a dark shadow: readable on the bright skins) */
             g.setColour(Colours::black.withAlpha(0.85f));
             g.drawText(l.t, r.translated(0.9f, 1.1f), l.align == 1 ? Justification::centredLeft : Justification::centred, false);
         }
-        g.setColour(pb::col::print);
+        g.setColour(print);
         g.setFont(f);
         g.drawText(l.t, r, l.align == 1 ? Justification::centredLeft : Justification::centred, false);
         if (l.ring) {
-            g.setColour(Colour(0xffb9d36c).withAlpha(0.8f));   /* (the small ring before a name, as printed on the original) */
+            g.setColour(print == pb::col::print ? Colour(0xffb9d36c).withAlpha(0.8f) : Colour(0xff5c6e12));   /* (the small ring before a name, as printed on the original) */
             g.drawEllipse(Rectangle<float>(5.0f, 5.0f).withCentre({r.getX() - 3.0f, l.y}), 0.9f);
         }
         printedLabels.push_back({r.reduced(2.0f, l.size * 0.25f), l.t});
@@ -2517,7 +2522,6 @@ void BrkEditor::resized()
     if (studio != nullptr && studio->isVisible()) {
         if (welcomeCard == nullptr && sized)
             winsize::remember("BRUTKASTEN", (double)s);
-        skinButton.setBounds(juce::roundToInt((float)BrkPanel::W * 0.82f * s), juce::roundToInt(18.0f * s), juce::roundToInt(58.0f * s), juce::roundToInt(20.0f * s));,
         return;
     }
     zoom.resized();                          /* (the panel\'s scale, or the zoomed section\'s) */
@@ -2606,4 +2610,5 @@ std::vector<szoom::Section> BrkPanel::zoomSections()
     /* the matrix (with its display and keys): a click on its rows' names zooms it */
     const auto mx = juce::Rectangle<float>(MX0 - 4.0f, 653, 2.0f * HALFW + MGAP + 8.0f, 177);
     v.push_back({mx.withTop(mx.getY() - 150.0f), juce::Rectangle<float>(100.0f, 12.0f).withCentre({mx.getCentreX(), mx.getY() + 6.0f})});   /* (its MOD MATRIX tab) */
-    skinButton.setBounds(BrutkastenSkins::SkinSwitcher::boundsBesidePhoneButton(phoneButton.getBounds())); inside PluginEditor::resized() and skinButton.onClick = [this] { skinSwitcher.cycleNext(); repaint(); };
+    return v;
+}
