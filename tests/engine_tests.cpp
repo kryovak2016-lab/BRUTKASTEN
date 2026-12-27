@@ -278,5 +278,51 @@ int main()
         Run b = play(FACTORY[3], {36}, 12.0f, 12.0f);
         check(stereoCheck(b.L, b.R, 48000, 150, 24000).worst > -1.0, "SIG Brute Bass stays firm in mono");
     }
+    {   /* VOICE LIMIT: turned down while they sound, the voices above it go; then never more than that, and never silence */
+        Engine e;
+        e.prepare(48000);
+        Program p = FACTORY[0];
+        p.p[P_VOICES] = VC_24;
+        e.setProgram(p);
+        std::vector<float> l(512), r(512);
+        auto go = [&](float sec) {
+            double e2 = 0;
+            const int n = (int)(sec * 48000.0f / 512.0f);
+            for (int i = 0; i < n; i++) {
+                e.render(l.data(), r.data(), 512);
+                for (float x : l) e2 += std::isfinite(x) ? (double)x * x : 1e9;
+            }
+            return (float)std::sqrt(e2 / std::max(1, n * 512));
+        };
+        for (int k = 0; k < MAXV; k++) e.noteOn(36 + k * 2, 0.8f);
+        go(0.3f);
+        const int all = e.voicesSounding();
+        e.setVoiceLimit(3);
+        go(4.0f);
+        const int few = e.voicesSounding();
+        std::printf("  voice limit: %d voices, 3 with the limit at 3: %d\n", all, few);
+        check(all > 3 && few >= 1 && few <= 3, "voice limit 3 while MAXV keys sound");
+        for (int k = 0; k < MAXV; k++) e.noteOff(36 + k * 2);
+        for (int cap = 1; cap <= 5; cap++) {
+            e.setVoiceLimit(cap);
+            for (int k = 0; k < 9; k++) {
+                e.noteOn(40 + k * 3, 0.8f);
+                go(0.05f);
+                if (k & 1) e.noteOff(40 + k * 3);
+            }
+            go(1.0f);
+            const int most = e.voicesSounding();
+            const float lvl = go(0.2f);
+            check(most <= std::max(cap, 1), "voice limit: more voices than it allows");
+            check(lvl > 0.0005f && lvl < 2.0f, "voice limit: no sound");
+            for (int k = 0; k < 9; k++) e.noteOff(40 + k * 3);
+        }
+        go(3.0f);
+        e.setVoiceLimit(MAXV);
+        go(0.05f);
+        for (int k = 0; k < MAXV; k++) e.noteOn(36 + k * 2, 0.8f);
+        go(0.3f);
+        check(e.voicesSounding() == all, "voice limit off again: all the voices are back");
+    }
     return fails ? 1 : 0;
 }
