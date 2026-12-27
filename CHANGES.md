@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.1
+- Keys that stand close together (1 to 8 under the display) no longer take each other's clicks at the edge.
+- D4WN: BRUTKASTEN brings its own tile, colours and tip.
+
 ## 3.0
 - VOICE LIMIT, from 1 to all 24 voices, for a computer that is short of power: right-click the display, or Settings, page GLOBALS. Off as it comes, kept with your project and not with the sound. <!-- no-announce -->
 
