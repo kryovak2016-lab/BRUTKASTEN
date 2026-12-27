@@ -15,8 +15,9 @@ const juce::Colour blue(0xff324458), black(0xff1c1f24), blackFx(0xff15191f), gre
     header(0xffa1a8af), print(0xffe9ecef), printDim(0xffaab2ba), ink(0xff1d2024), orange(0xffd27e52), teal(0xff6fe9dc),
     led(0xffeaf6ff), pad(0xff97a1ab), padLit(0xff74f0e3), padSel(0xfff7b2ff), round(0xffc3cedc), roundLit(0xffece6ff);
 }
-/* the skins (SKINS key): 0 the original blue with walnut, 1 green, 2 rainbow, 3 red; one choice for all instances */
-constexpr int NSKIN = 4;
+/* the skins (SKINS key): 0 the original blue with walnut, 1 green, 2 rainbow, 3 red,
+   4 platinum, 5 white and pink, 6 blue / pink / black, 7 custom pimping, 8 cyber, 9 custom heat, 10 sunrise, 11 Midas gold; one choice for all instances */
+constexpr int NSKIN = 12;
 extern const char *const SKIN_NAME[NSKIN];
 int skin();
 void setSkin(int s);
@@ -24,6 +25,14 @@ void setSkin(int s);
 void chassis(juce::Graphics &, juce::Rectangle<float> r, int seed);
 /* the matrix frame's colour in this skin */
 juce::Colour matrixColour();
+/* the print's colour at a point of the panel (dark on the light skins, light over dark fields) */
+juce::Colour printAt(juce::Point<float> p);
+/* notes a dark or light area drawn outside field(), for printAt */
+void noteArea(juce::Rectangle<float> r, bool dark);
+/* the black parts of the envelopes (VELO, DELAY) */
+juce::Colour envColour();
+/* the knob about to be drawn: its centre as a part of the panel's width and height (some skins colour by place) */
+void knobAt(float fx, float fy);
 /* the coat (metallic steel blue: fine flake, the lamp's broad soft pool up left), drawn at the device's pixel scale */
 void coat(juce::Graphics &, juce::Rectangle<float> r);
 /* a field: fill, its header strip (a line across the top and the trapezoid tab with the name); stripe the strip's colour */
